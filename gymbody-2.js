@@ -10,25 +10,76 @@ function clientList(q=''){return db.clientes.filter(c=>norm(c.nome+' '+c.numero)
 screens.cliente2=()=>{
 const c=get('clientes',clientKey);if(!c)return '<section><h2>Cliente indisponível</h2>'+button('Voltar a clientes','clients')+'</section>';
 const sessions=arr('sessoes').filter(x=>x.clienteId===c.id).sort((a,b)=>String(b.data).localeCompare(String(a.data))), plans=arr('planosDatados').filter(x=>x.clienteId===c.id).sort((a,b)=>String(b.data).localeCompare(String(a.data))), evals=arr('avaliacoes').filter(x=>x.clienteId===c.id).sort((a,b)=>String(b.data).localeCompare(String(a.data))), d=new Date(),paid=db.pagamentos?.[c.id+'|'+d.getFullYear()+'|'+(d.getMonth()+1)]===true;
-return '<section>'+button('‹ Todos os clientes','clients','secondary')+'<h2>'+safe(c.nome)+'</h2><p>N.º '+safe(c.numero)+' · '+safe(c.contacto||'Sem contacto')+'</p><div class="gb2-grid"><div class="item"><strong>'+sessions.length+'</strong><p>Sessões</p></div><div class="item"><strong>'+plans.length+'</strong><p>Planos</p></div><div class="item"><strong>'+safe(evals[0]?.peso||'—')+'</strong><p>Último peso (kg)</p></div><div class="item"><strong>'+(paid?'Pago':'Em falta')+'</strong><p>Pagamento deste mês</p></div></div></section><section><h2>Preparar treino</h2><div class="gb2-grid">'+button('Treino no ginásio','gym')+button('Treino em casa','home')+button('Gerador de treinos','generator','secondary')+button('Planos e PDF ilustrado','plans','secondary')+'</div></section><section><h2>Registar treino realizado</h2><div class="gb2-grid">'+button('Sessão livre / voz','free')+button('Usar um plano','planned')+button('Avaliações','assessment','secondary')+button('Relatórios de evolução','reports','secondary')+button('Pagamentos','payments','secondary')+'</div></section><section><h2>Últimas sessões</h2>'+(sessions.slice(0,5).map(s=>'<article class="item"><strong>'+safe(s.data)+'</strong><p>'+safe(s.plano||'Sessão livre')+' · '+(s.exercicios||[]).length+' exercícios</p></article>').join('')||'<p class="muted">Sem sessões registadas.</p>')+'<h2>Últimos planos</h2>'+(plans.slice(0,5).map(p=>'<article class="item"><strong>'+safe(p.data)+' · '+safe(p.tipo||p.nome)+'</strong><div class="actions"><button type="button" data-gb2-pdf="'+safe(p.id)+'">PDF ilustrado</button>'+(p.data>=today()?'<button type="button" data-gb2-share="'+safe(p.id)+'">Partilhar</button>':'')+'</div></article>').join('')||'<p class="muted">Sem planos guardados.</p>')+'</section>';
+return '<section>'+button('‹ Todos os clientes','clients','secondary')+'<h2>'+safe(c.nome)+'</h2><p>N.º '+safe(c.numero)+' · '+safe(c.contacto||'Sem contacto')+'</p><div class="gb2-grid"><div class="item"><strong>'+sessions.length+'</strong><p>Sessões</p></div><div class="item"><strong>'+plans.length+'</strong><p>Planos</p></div><div class="item"><strong>'+safe(evals[0]?.peso||'—')+'</strong><p>Último peso (kg)</p></div><div class="item"><strong>'+(paid?'Pago':'Em falta')+'</strong><p>Pagamento deste mês</p></div></div></section><section><h2>Preparar treino</h2><div class="gb2-grid">'+button('Treino no ginásio','gym')+button('Treino em casa','home')+button('Gerador de treinos','generator','secondary')+button('Planos e PDF ilustrado','plans','secondary')+'</div></section><section><h2>Registar treino realizado</h2><div class="gb2-grid">'+button('Sessão livre / voz','free')+button('Usar um plano','planned')+button('Avaliações','assessment','secondary')+button('Relatórios de evolução','reports','secondary')+button('Pagamentos','payments','secondary')+'</div></section><section><h2>Últimas sessões</h2>'+(sessions.slice(0,5).map(s=>'<article class="item"><strong>'+safe(s.data)+'</strong><p>'+safe(s.tipo==='grupo'?'Desafio de grupo: '+s.plano:s.plano||'Sessão livre')+' · '+(s.exercicios||[]).length+' exercícios</p>'+(s.tipo==='grupo'?(s.exercicios||[]).map(e=>'<p>'+safe(get('exercicios',e.exercicioId)?.nome||'Exercício')+': '+(e.series||[]).reduce((n,x)=>n+Number(x.reps||0),0)+' repetições</p>').join(''):'')+'</article>').join('')||'<p class="muted">Sem sessões registadas.</p>')+'<h2>Últimos planos</h2>'+(plans.slice(0,5).map(p=>'<article class="item"><strong>'+safe(p.data)+' · '+safe(p.tipo||p.nome)+'</strong><div class="actions"><button type="button" data-gb2-pdf="'+safe(p.id)+'">PDF ilustrado</button>'+(p.data>=today()?'<button type="button" data-gb2-share="'+safe(p.id)+'">Partilhar</button>':'')+'</div></article>').join('')||'<p class="muted">Sem planos guardados.</p>')+'</section>';
 };
 function clientAction(a){const k=clientKey;if(a==='clients')return go('clientes');if(!get('clientes',k))return;
 if(a==='gym'||a==='home'||a==='plans')return window.GymBodyOpenClientPlans(k,a==='plans'?'history':'new',a==='home'?'casa':'ginasio');
 if(a==='free'||a==='planned')return window.GymBodyOpenClientSession(k,a==='planned'?'plano':'livre');
-if(a==='reports'){selectedClient=k;go('relatorios');return}
+if(a==='reports'){if(window.GymBodyOpenClientReport)return window.GymBodyOpenClientReport(k);selectedClient=k;go('relatorios');return}
 if(a==='assessment'){go('avaliacoes');const el=$('#avaliacao [name="clienteId"]');if(el){el.value=k;el.dispatchEvent(new Event('change',{bubbles:true}))}return}
 if(a==='payments')return go('pagamentos');
 if(a==='generator'){go('gerador');const el=$('#genWorkout [name="clienteId"]');if(el)el.value=k}
 }
 const collection=()=>arr('desafiosGrupo');
-function updateChallenges(next){const old=db.desafiosGrupo;db.desafiosGrupo=next;if(!save()){db.desafiosGrupo=old;return false}return true}
+// Challenges are the source of truth; personal sessions and legacy records are derived.
+function projectChallenges(data){
+ const challenges=data.desafiosGrupo;
+ if(challenges===undefined)return data;
+ if(!Array.isArray(challenges))throw Error('Desafios inválidos.');
+ const catalog=(data.exercicios||[]).slice(), clients=new Set((data.clientes||[]).map(c=>c.id)), sessions=(data.sessoes||[]).filter(s=>!s.desafioGrupoId), records=(data.registos||[]).filter(r=>!r.desafioGrupoId);
+ const unique=rows=>Array.isArray(rows)&&rows.every(x=>x&&typeof x.id==='string'&&x.id.trim())&&new Set(rows.map(x=>x.id)).size===rows.length;
+ const singular=x=>norm(x).replace(/s$/,'');
+ if(!unique(challenges))throw Error('Identificadores de desafios inválidos.');
+ const migrated=challenges.map(c=>{
+  if(typeof c.title!=='string'||!c.title.trim()||typeof c.date!=='string'||!/^\d{4}-\d{2}-\d{2}$/.test(c.date)||!unique(c.targets)||!c.targets.length||!unique(c.people)||!c.people.length||!unique(c.entries))throw Error('Estrutura de desafio inválida.');
+  const targets=c.targets.map(t=>{
+   if(typeof t.name!=='string'||!t.name.trim()||!Number.isInteger(t.target)||t.target<1)throw Error('Objetivo inválido.');
+   let ex=t.exerciseId?catalog.find(x=>x.id===t.exerciseId):null;
+   if(!ex){
+    const exact=catalog.filter(x=>norm(x.nome)===norm(t.name)),similar=catalog.filter(x=>singular(x.nome)===singular(t.name));
+    if(exact.length===1)ex=exact[0];else if(!exact.length&&similar.length===1)ex=similar[0];
+    else if(exact.length>1||similar.length>1)throw Error('Exercício ambíguo: '+t.name+'. Seleciona o nome exato na biblioteca.');
+    else {ex={id:'gb2-ex:'+c.id+':'+t.id,nome:t.name,grupo:'Outro',medicao:'reps',origem:'desafio'};if(catalog.some(x=>x.id===ex.id))throw Error('Identificador de exercício em conflito.');catalog.push(ex)}
+   }
+   if(ex.medicao==='tempo')throw Error('Os desafios de repetições não suportam exercícios medidos por tempo: '+t.name);
+   return {...t,exerciseId:ex.id};
+  });
+  const personIds=new Set(c.people.map(p=>p.id)),targetIds=new Set(targets.map(t=>t.id));
+  for(const e of c.entries)if(!personIds.has(e.personId)||!targetIds.has(e.targetId)||!Number.isInteger(e.reps)||e.reps<1||e.reps>1000000)throw Error('Contribuição inválida.');
+  for(const p of c.people){
+   const entries=c.entries.filter(e=>e.personId===p.id);if(!entries.length)continue;
+   if(!clients.has(p.id))throw Error('Participante com contribuições não encontrado na lista de clientes.');
+   const sessionId='gb2-session:'+c.id+':'+p.id;
+   const byExercise=new Map();
+   for(const e of entries){
+    const t=targets.find(t=>t.id===e.targetId);
+    if(!byExercise.has(t.exerciseId))byExercise.set(t.exerciseId,[]);
+    byExercise.get(t.exerciseId).push({reps:e.reps,carga:null,done:true,desafioContribuicao:true,contribuicaoId:e.id});
+    records.push({id:'gb2-record:'+c.id+':'+e.id,sessionId,clienteId:p.id,exercicioId:t.exerciseId,data:c.date,series:0,reps:e.reps,carga:null,medicao:'reps',notas:'Desafio de grupo: '+c.title,desafioGrupoId:c.id,contribuicaoId:e.id});
+   }
+   sessions.push({id:sessionId,clienteId:p.id,data:c.date,tipo:'grupo',plano:c.title,notas:'Desafio de grupo · carga e séries não especificadas',desafioGrupoId:c.id,exercicios:[...byExercise].map(([exercicioId,series])=>({exercicioId,medicao:'reps',series}))});
+  }
+  return {...c,targets};
+ });
+ if(!unique(catalog)||!unique(sessions)||!unique(records))throw Error('Identificadores em conflito ao atualizar o histórico.');
+ return {...data,exercicios:catalog,sessoes:sessions,registos:records,desafiosGrupo:migrated};
+}
+window.GymBodyProjectChallenges=projectChallenges;
+function updateChallenges(next){
+ const old={desafiosGrupo:db.desafiosGrupo,exercicios:db.exercicios,sessoes:db.sessoes,registos:db.registos};
+ try{const projected=projectChallenges({...db,desafiosGrupo:next});for(const key of Object.keys(old))db[key]=projected[key];if(!save()){Object.assign(db,old);return false}return true}
+ catch(e){Object.assign(db,old);alert('Não foi possível atualizar o desafio: '+e.message);return false}
+}
+if(Array.isArray(db.desafiosGrupo)&&db.desafiosGrupo.length){
+ try{const projected=projectChallenges(db);if(['desafiosGrupo','exercicios','sessoes','registos'].some(k=>JSON.stringify(projected[k])!==JSON.stringify(db[k])))updateChallenges(db.desafiosGrupo)}catch(e){alert('Não foi possível sincronizar o histórico de desafios: '+e.message)}
+}
 const total=(c,t)=>c.entries.filter(e=>e.targetId===t.id).reduce((n,e)=>n+e.reps,0);
 const completed=c=>c.targets.every(t=>total(c,t)>=t.target);
 const status=c=>c.closed?'Encerrado':completed(c)?'Objetivo alcançado':'Em curso';
 const challenge=()=>collection().find(c=>c.id===challengeKey);
 function targetInputs(){return draftTargets.map((t,i)=>'<div class="gb2-target"><div><label>Exercício</label><input data-gb2-name="'+i+'" maxlength="100" value="'+safe(t.name)+'" placeholder="Agachamentos" list="gb2-exercises"></div><div><label>Objetivo</label><input type="number" min="1" max="1000000" step="1" inputmode="numeric" data-gb2-target="'+i+'" value="'+safe(t.target)+'"></div><button type="button" class="secondary" data-gb2-remove="'+i+'" aria-label="Retirar exercício">×</button></div>').join('')}
-function challengeList(){return '<section><h2>Desafios de grupo</h2><p>Objetivos coletivos e contribuições individuais em tempo real.</p>'+button('Novo desafio','newchallenge')+'</section><section><h2>Histórico</h2>'+(collection().slice().reverse().map(c=>'<article class="item"><strong>'+safe(c.title)+'</strong><p>'+safe(c.date)+' · '+c.people.length+' participantes · '+status(c)+'</p><button type="button" data-gb2-challenge="'+safe(c.id)+'">Abrir desafio</button></article>').join('')||'<p class="muted">Ainda não existem desafios.</p>')+'</section>'}
-function challengeForm(){return '<section>'+button('‹ Voltar','challengeList','secondary')+'<h2>Novo desafio de grupo</h2><label>Nome</label><input id="gb2-title" maxlength="100" value="'+safe(draftTitle)+'" placeholder="Desafio de pernas"><label>Data</label><input id="gb2-date" type="date" value="'+safe(draftDate)+'"><h3>Participantes</h3>'+db.clientes.map(c=>'<label class="gb2-check"><input type="checkbox" data-gb2-person="'+safe(c.id)+'" '+(draftPeople.includes(c.id)?'checked':'')+'>'+safe(c.nome)+'</label>').join('')+'<h3>Objetivos coletivos</h3><datalist id="gb2-exercises">'+db.exercicios.map(e=>'<option value="'+safe(e.nome)+'"></option>').join('')+'</datalist>'+targetInputs()+'<div class="actions">'+button('+ Exercício','addtarget','secondary')+button('Iniciar desafio','startchallenge')+'</div></section>'}
+function challengeList(){return '<section><h2>Desafios de grupo</h2><p>Objetivos coletivos e contribuições individuais em tempo real. Cada contribuição atualiza automaticamente a ficha pessoal do participante.</p>'+button('Novo desafio','newchallenge')+'</section><section><h2>Histórico</h2>'+(collection().slice().reverse().map(c=>'<article class="item"><strong>'+safe(c.title)+'</strong><p>'+safe(c.date)+' · '+c.people.length+' participantes · '+status(c)+'</p><button type="button" data-gb2-challenge="'+safe(c.id)+'">Abrir desafio</button></article>').join('')||'<p class="muted">Ainda não existem desafios.</p>')+'</section>'}
+function challengeForm(){return '<section>'+button('‹ Voltar','challengeList','secondary')+'<h2>Novo desafio de grupo</h2><label>Nome</label><input id="gb2-title" maxlength="100" value="'+safe(draftTitle)+'" placeholder="Desafio de pernas"><label>Data</label><input id="gb2-date" type="date" value="'+safe(draftDate)+'"><h3>Participantes</h3>'+db.clientes.map(c=>'<label class="gb2-check"><input type="checkbox" data-gb2-person="'+safe(c.id)+'" '+(draftPeople.includes(c.id)?'checked':'')+'>'+safe(c.nome)+'</label>').join('')+'<h3>Objetivos coletivos</h3><p class="muted">Escolhe o nome da biblioteca; se ainda não existir, será criado um exercício de repetições.</p><datalist id="gb2-exercises">'+db.exercicios.map(e=>'<option value="'+safe(e.nome)+'"></option>').join('')+'</datalist>'+targetInputs()+'<div class="actions">'+button('+ Exercício','addtarget','secondary')+button('Iniciar desafio','startchallenge')+'</div></section>'}
 function challengeDetail(c){return '<section>'+button('‹ Todos os desafios','challengeList','secondary')+'<h2>'+safe(c.title)+'</h2><p>'+safe(c.date)+' · '+status(c)+'</p>'+c.targets.map(t=>{const n=total(c,t);return '<article class="item"><strong>'+safe(t.name)+'</strong><div class="gb2-number">'+Math.max(0,t.target-n)+'</div><p>Em falta · '+n+' realizadas / '+t.target+' objetivo'+(n>t.target?' · '+(n-t.target)+' extra':'')+'</p><div class="gb2-meter" role="progressbar" aria-label="'+safe(t.name)+'" aria-valuenow="'+Math.min(n,t.target)+'" aria-valuemax="'+t.target+'"><span style="width:'+Math.min(100,n/t.target*100)+'%"></span></div></article>'}).join('')+'</section>'+(!c.closed?'<section><h2>Registar contribuição</h2><form id="gb2-entry"><label>Participante</label><select name="person" required><option value="">Selecionar</option>'+c.people.map(p=>'<option value="'+safe(p.id)+'">'+safe(p.name)+'</option>').join('')+'</select><label>Exercício</label><select name="target" required><option value="">Selecionar</option>'+c.targets.map(t=>'<option value="'+safe(t.id)+'">'+safe(t.name)+'</option>').join('')+'</select><label>Repetições realizadas</label><input name="reps" required type="number" inputmode="numeric" min="1" max="1000000" step="1"><div class="actions"><button>Registar e descontar</button>'+button('Encerrar desafio','closechallenge','secondary')+'</div></form></section>':'<section>'+button('Reabrir desafio','reopenchallenge','secondary')+'</section>')+'<section><h2>Contribuição por participante</h2>'+c.people.map(p=>'<article class="item"><strong>'+safe(p.name)+'</strong><p>'+c.targets.map(t=>safe(t.name)+': '+c.entries.filter(e=>e.personId===p.id&&e.targetId===t.id).reduce((n,e)=>n+e.reps,0)).join(' · ')+'</p></article>').join('')+'</section><section><h2>Registos</h2>'+(c.entries.slice().reverse().map(e=>'<article class="item"><strong>'+safe(c.people.find(p=>p.id===e.personId)?.name)+' · '+e.reps+' rep.</strong><p>'+safe(c.targets.find(t=>t.id===e.targetId)?.name)+'</p>'+(!c.closed?'<button type="button" class="danger" data-gb2-undo="'+safe(e.id)+'">Anular registo</button>':'')+'</article>').join('')||'<p class="muted">Sem contribuições.</p>')+'</section>'}
 let challengeMode='list';
 screens.desafios=()=>challengeMode==='new'?challengeForm():challengeMode==='detail'&&challenge()?challengeDetail(challenge()):challengeList();

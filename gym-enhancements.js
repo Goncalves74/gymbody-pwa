@@ -54,7 +54,7 @@
  function summary(){
  const keys=periods(),sessions=sessionRows(),groups=keys.map(k=>({key:k,count:0,sets:0,reps:0,volume:0}));
  const index=new Map(groups.map(x=>[x.key,x]));
- for(const s of sessions){const row=index.get(periodKey(s.data));if(!row)continue;row.count++;for(const e of s.exercicios)for(const set of e.series||[]){if(!set.done)continue;row.sets++;const reps=Number(String(set.reps||0).replace(',','.'))||0,load=Number(String(set.carga||0).replace(',','.'))||0;row.reps+=reps;row.volume+=reps*load}}
+ for(const s of sessions){const row=index.get(periodKey(s.data));if(!row)continue;row.count++;for(const e of s.exercicios)for(const set of e.series||[]){if(!set.done)continue;if(!set.desafioContribuicao)row.sets++;const reps=Number(String(set.reps||0).replace(',','.'))||0,load=Number(String(set.carga||0).replace(',','.'))||0;row.reps+=reps;row.volume+=reps*load}}
  return groups
  }
  const format=n=>Number(n).toLocaleString('pt-PT',{maximumFractionDigits:1});

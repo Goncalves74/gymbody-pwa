@@ -55,3 +55,34 @@ test('group challenge decrements, persists and reverses contributions',async({pa
  await page.locator('[data-gb2-undo]').click();
  await expect(page.locator('.gb2-number').first()).toHaveText('800');
 });
+
+test('group entries generate one personal session per client, without duplicates',async({page})=>{
+ await seed(page);page.on('dialog',d=>d.accept());
+ await page.locator('[data-gb2-action="group"]').click();
+ await page.locator('[data-gb2-action="newchallenge"]').click();
+ await page.locator('#gb2-title').fill('Desafio individual');
+ await page.locator('[data-gb2-person="c68a"]').check();
+ await page.locator('[data-gb2-person="c68b"]').check();
+ await page.locator('[data-gb2-name="0"]').fill('Agachamentos');
+ await page.locator('[data-gb2-target="0"]').fill('800');
+ await page.locator('[data-gb2-action="startchallenge"]').click();
+ const form=page.locator('#gb2-entry');
+ async function add(person,reps){await form.locator('[name="person"]').selectOption(person);await form.locator('[name="target"]').selectOption({label:'Agachamentos'});await form.locator('[name="reps"]').fill(String(reps));await form.locator('button:not([type])').click()}
+ await add('c68a',40);await add('c68b',25);await add('c68a',30);
+ const stats=()=>page.evaluate(()=>db.sessoes.filter(s=>s.tipo==='grupo').map(s=>[s.clienteId,s.exercicios[0].exercicioId,s.exercicios[0].series.reduce((n,x)=>n+x.reps,0)]).sort());
+ expect(await stats()).toEqual([['c68a','e68',70],['c68b','e68',25]]);
+ await expect(page.locator('.gb2-number').first()).toHaveText('705');
+ await page.reload();expect(await stats()).toEqual([['c68a','e68',70],['c68b','e68',25]]);
+ await page.locator('[data-gb2-client="c68a"]').click();
+ await expect(page.locator('#app')).toContainText('Agachamento: 70 repetições');
+ await page.locator('[data-gb2-action="reports"]').click();
+ await expect(page.locator('#trainingClient')).toHaveValue('c68a');
+ await expect(page.locator('.stat').filter({hasText:'Repetições'})).toContainText('70');
+ await page.evaluate(()=>{view='inicio';render()});
+ await page.locator('[data-gb2-action="group"]').click();
+ await page.locator('[data-gb2-challenge]').click();
+ await page.locator('[data-gb2-undo]').first().click();
+ expect(await stats()).toEqual([['c68a','e68',40],['c68b','e68',25]]);
+ await expect(page.locator('.gb2-number').first()).toHaveText('735');
+ expect(await page.evaluate(()=>db.registos.filter(r=>r.desafioGrupoId).length)).toBe(2);
+});
