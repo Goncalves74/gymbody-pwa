@@ -112,3 +112,25 @@ test('group picker filters broad muscle group, validates specific fields and sta
  await expect(page.locator('.gb2-number').first()).toHaveText('800');
  expect(await page.evaluate(()=>{const c=db.desafiosGrupo.at(-1),e=db.exercicios.find(x=>x.id===c.targets[0].exerciseId);return [c.targets.length,e.nome,c.people.length,c.title.startsWith('Desafio de grupo')]})).toEqual([1,'Romanian Deadlift',2,true]);
 });
+
+
+test('direct voice shortcuts are visible on home, client and sessions',async({page})=>{
+ await seed(page);
+ await expect(page.locator('#gb2-home-voice button')).toBeVisible();
+ await page.locator('#gb2-home-voice button').click();
+ await page.locator('[data-gb2-action="openvoice"]').click();
+ await expect(page.locator('#gb2-voice-client-error')).toContainText('Seleciona primeiro o cliente');
+ await page.locator('#gb2-voice-client').selectOption('c68a');
+ await page.locator('[data-gb2-action="openvoice"]').click();
+ await expect(page.locator('#sessionClient')).toHaveValue('c68a');
+ await expect(page.locator('#gb2-mic')).toBeVisible();
+ await page.locator('#gb2-voice-text').fill('Agachamento, 3 séries de 12 repetições com 20 kg');
+ await page.locator('#gb2-parse').click();
+ await expect(page.locator('#gb2-voice-preview')).toContainText('3 × 12 rep.');
+ await page.evaluate(()=>{view='inicio';render()});
+ await page.locator('[data-gb2-client="c68b"]').click();
+ await page.locator('[data-gb2-action="voice"]').click();
+ await expect(page.locator('#sessionClient')).toHaveValue('c68b');
+ await expect(page.locator('#gb2-voice-text')).toHaveValue('');
+ await expect(page.locator('#gb2-session-voice-shortcut button')).toBeVisible();
+});
