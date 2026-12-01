@@ -16,3 +16,8 @@
 
 ## v68.3 — notas rápidas
 - Substitui reconhecimento de voz e parser por notas de texto livre por cliente. Ditado nativo do teclado iOS, sem interpretação obrigatória. Guardar várias notas, editar, eliminar individualmente ou todas. Registo oficial abre sessão manual com nota visível, só contabiliza após guardar; apagar nota não elimina sessão. Testar cópia/importação e isolamento dos clientes. Testar ditado do teclado num iPhone real.
+
+## v68.4 — aniversários
+- Verifica dia/mês de nascimento na data local ao abrir/retomar. Vários aniversários no mesmo popup, mensagem editável com primeiro nome e PT das Definições, contacto editável com +351 para números locais de nove dígitos, aceita +/00 e 34/351 completos. Abre WhatsApp com mensagem preparada; não envia automaticamente. Confirmação manual suprime apenas o aniversariante desse dia; Mais tarde mantém aviso no Início. Sem PT ou número válido não abre WhatsApp. 29/02 só na data exata. Testes automatizados não enviam mensagens reais. Validar abertura do WhatsApp no iPhone.
+
+- v68.4: recupera edição dos dados pessoais na ficha (número, nome, nascimento, contacto, email, inscrição, notas administrativas). Mantém ID e campos adicionais, impede duplicação do número, confirma cancelamento, permite acrescentar dados em falta. Teste de aniversário após editar data e reabrir a app; confirmação de preservação de históricos, avaliações, notas, planos e pagamentos.

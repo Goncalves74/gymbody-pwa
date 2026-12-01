@@ -22,9 +22,9 @@
   download(file);
   alert('Foi preparado um ficheiro JSON. Confirma que ficou guardado em Ficheiros, iCloud Drive ou Google Drive. O GymBody não consegue confirmar o destino.');
  }
- function close(){document.getElementById('gymBackupReminder')?.remove()}
+ function close(){document.getElementById('gymBackupReminder')?.remove();document.dispatchEvent(new Event('gymBackupClosed'))}
  function showReminder(){
-  if(document.getElementById('gymBackupReminder')||!hasRecords()||blocked)return;
+  if(document.getElementById('gymBackupReminder')||document.getElementById('gymBirthdayReminder')||!hasRecords()||blocked)return;
   const now=Date.now(),last=readTime(LAST),reminded=readTime(REMIND);
   if((last&&now-last<WEEK)||(reminded&&now-reminded<WEEK))return;
   writeTime(REMIND,now);
@@ -42,5 +42,6 @@
  screens.dados=()=>oldData().replace('Exportar JSON','Guardar ou partilhar JSON')+'<section><h2>Cópia de segurança</h2><p class="muted">Última preparação de ficheiro: '+(readTime(LAST)?new Date(readTime(LAST)).toLocaleString('pt-PT'):'Sem registo')+'. O destino do ficheiro não pode ser confirmado automaticamente.</p><p>Ao exportar no iPhone, escolhe Guardar em Ficheiros (iCloud Drive) ou Google Drive, se estiver disponível.</p></section>';
  // On first use, prompt if there are records; after that at most once per seven days.
  window.addEventListener('load',()=>setTimeout(showReminder,1800));
+ document.addEventListener('gymBirthdayClosed',showReminder);
  window.GymBodyBackup={exportBackup,showReminder};
 })();
