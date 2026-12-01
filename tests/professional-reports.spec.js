@@ -17,3 +17,12 @@ test('decimal comma load is saved as real number and reports include the new loa
  expect(await page.evaluate(()=>db.sessoes.at(-1).exercicios[0].series[0].carga)).toBe(32.5);
  await page.evaluate(()=>window.GymBodyOpenClientReport('r'));await page.locator('#trainingExercise').selectOption('squat');await expect(page.locator('#trainingExerciseSummary tbody tr').first().locator('td').nth(5)).toHaveText('32,5');
 });
+
+test('reports automatically embed logo and share a complete PDF, not a JPG',async({page})=>{
+ await seed(page);await page.evaluate(()=>{const canvas=document.createElement('canvas');canvas.width=80;canvas.height=40;const ctx=canvas.getContext('2d');ctx.fillStyle='red';ctx.fillRect(0,0,80,40);db.config.logo=canvas.toDataURL('image/jpeg');save()});
+ await page.locator('[data-gb2-client="r"]').click();await page.locator('[data-gb2-action="reports"]').click();await expect(page.locator('#reportShare')).toHaveCount(0);
+ await page.locator('#reportBodyMode').click();await expect(page.locator('#reportShare')).toHaveCount(0);
+ const result=await page.evaluate(async()=>{const f=await window.GymBodyBodyReport.makePdf();const t=new TextDecoder('windows-1252').decode(await f.blob.arrayBuffer());return [f.blob.type,t.includes('/Subtype /Image'),t.includes('Histórico de avaliações')]});expect(result).toEqual(['application/pdf',true,true]);
+ await page.evaluate(()=>{Object.defineProperty(navigator,'canShare',{configurable:true,value:()=>true});Object.defineProperty(navigator,'share',{configurable:true,value:async data=>{window.sharedReport={type:data.files[0].type,name:data.files[0].name,header:await data.files[0].slice(0,4).text()}}})});
+ await page.locator('#printReport').click();await expect.poll(()=>page.evaluate(()=>window.sharedReport)).toMatchObject({type:'application/pdf',header:'%PDF'});
+});
