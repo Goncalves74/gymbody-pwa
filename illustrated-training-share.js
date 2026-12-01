@@ -2,7 +2,7 @@
 (function(){
 const safe=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const clean=s=>String(s||'treino').normalize('NFD').replace(/[\u0300-\u036f]/g,'').replace(/[^a-zA-Z0-9_-]+/g,'_').slice(0,45);
-const C={ink:'#173f3b',green:'#087f74',muted:'#657e7b',pale:'#e9f6f2',white:'#ffffff'};
+const C={ink:'#173b38',green:'#087d74',muted:'#5b736f',pale:'#e9f6f2',white:'#ffffff'};
 function imageFor(ex){const url=ex?.foto||ex?.repdbImage||'';return typeof url==='string'&&(/^(data:image\/(png|jpeg|webp);base64,)/.test(url)||/^https:\/\//.test(url))?url:''}
 function loadImage(src){return new Promise(resolve=>{if(!src)return resolve(null);const im=new Image();im.crossOrigin='anonymous';let done=false;const finish=v=>{if(done)return;done=true;resolve(v)};im.onload=()=>finish(im);im.onerror=()=>finish(null);im.src=src;setTimeout(()=>finish(null),4500)})}
 function text(ctx,str,x,y,size=23,bold=false,color=C.ink){ctx.font=(bold?'700 ':'400 ')+size+'px Arial, sans-serif';ctx.fillStyle=color;ctx.fillText(String(str||''),x,y)}

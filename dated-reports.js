@@ -19,7 +19,7 @@ async function imageJPEG(src){
 async function pdf(plan){
  if(!window.GymBodyPDF)throw Error('O gerador de PDF não está disponível.');
  const doc=new GymBodyPDF(),c=get('clientes',plan.clienteId),rows=plan.exercicios||[];
- const ink=[23,59,56],green=[12,112,104],pale=[234,246,242],border=[195,218,211];
+ const palette=window.GymBodyReportKit?.colors,ink=palette?.ink||[23,59,56],green=palette?.green||[12,112,104],pale=palette?.pale||[234,246,242],border=palette?.line||[195,218,211];
  const width=(v,size=9)=>Array.from(ascii(v)).reduce((sum,ch)=>sum+(ch===' '?0.25:ch==='i'||ch==='l'?0.27:ch==='W'||ch==='M'?0.9:0.52)*size/2.83465,0);
  const fit=(v,max,size=9)=>{const t=ascii(v);if(width(t,size)<=max)return t;let result=t;while(result.length&&width(result+'...',size)>max)result=result.slice(0,-1);return result+'...'};
  const txt=(v,x,y,size=9,bold=false,color=ink)=>{doc.setFont('helvetica',bold?'bold':'normal');doc.setFontSize(size);doc.setTextColor(...color);doc.text(ascii(v),x,y)};

@@ -2,7 +2,7 @@
 /* GymBody v44: local display preference and read-only attendance dashboard. */
 (function(){
  const THEME_KEY='gymbody-theme-v1';
- let theme='auto',attendanceClient='',attendancePeriod='month',attendanceRange='6',attendanceMetric='sessions';
+ let theme='auto',attendanceClient='',attendancePeriod='month',attendanceRange='6',attendanceMetric='count';
  try{const stored=localStorage.getItem(THEME_KEY);if(['light','dark','auto'].includes(stored))theme=stored}catch{}
  const css=`
  html[data-gym-theme="dark"]{color-scheme:dark;--bg:#10181b;--ink:#eaf5f3;--muted:#a4bec0;--line:#35494b}
@@ -54,7 +54,7 @@
  function summary(){
  const keys=periods(),sessions=sessionRows(),groups=keys.map(k=>({key:k,count:0,sets:0,reps:0,volume:0}));
  const index=new Map(groups.map(x=>[x.key,x]));
- for(const s of sessions){const row=index.get(periodKey(s.data));if(!row)continue;row.count++;for(const e of s.exercicios)for(const set of e.series||[]){if(!set.done)continue;if(!set.desafioContribuicao)row.sets++;const reps=Number(String(set.reps||0).replace(',','.'))||0,load=Number(String(set.carga||0).replace(',','.'))||0;row.reps+=reps;row.volume+=reps*load}}
+ for(const s of sessions){const row=index.get(periodKey(s.data));if(!row)continue;row.count++;for(const e of s.exercicios)for(const set of e.series||[]){if(!set.done)continue;if(!set.desafioContribuicao)row.sets++;const reps=Number(String(set.reps||0).replace(',','.'))||0,load=Number(String(set.carga||0).replace(',','.'))||0;if(e.medicao!=='tempo'){row.reps+=reps;if(!set.desafioContribuicao)row.volume+=reps*load}}}
  return groups
  }
  const format=n=>Number(n).toLocaleString('pt-PT',{maximumFractionDigits:1});
@@ -64,8 +64,10 @@
  return '<div class="attendance-chart"><svg viewBox="0 0 620 235" role="img" aria-label="Gráfico de assiduidade"><line class="attendance-axis" x1="42" y1="183" x2="605" y2="183" stroke="#9dbdb6"/><line class="attendance-axis" x1="42" y1="38" x2="42" y2="183" stroke="#9dbdb6"/>'+[0,.5,1].map(v=>'<text class="attendance-label" x="36" y="'+(187-v*135)+'" text-anchor="end" font-size="12" fill="#496c66">'+format(max*v)+'</text>').join('')+'<g class="attendance-bars">'+bars+'</g>'+labels+'</svg></div>'}
  function attendance(){
  const data=summary(),total=data.reduce((s,r)=>s+r.count,0),sets=data.reduce((s,r)=>s+r.sets,0);
- return '<section><h2>Assiduidade e atividade</h2><p class="muted">Apenas sessões concluídas com séries marcadas como realizadas. Os planos agendados não contam como presenças.</p><label>Cliente</label><select id="attendanceClient">'+options('clientes',attendanceClient)+'</select><div class="grid"><div><label>Período</label><select id="attendancePeriod"><option value="week" '+(attendancePeriod==='week'?'selected':'')+'>Semanal</option><option value="month" '+(attendancePeriod==='month'?'selected':'')+'>Mensal</option></select></div><div><label>Últimos períodos</label><select id="attendanceRange">'+[3,6,12].map(n=>'<option value="'+n+'" '+(attendanceRange===String(n)?'selected':'')+'>'+n+'</option>').join('')+'</select></div></div><label>Indicador</label><select id="attendanceMetric">'+[['sessions','Sessões realizadas'],['sets','Séries realizadas'],['reps','Repetições'],['volume','Volume (kg)']].map(([v,t])=>'<option value="'+v+'" '+(attendanceMetric===v?'selected':'')+'>'+t+'</option>').join('')+'</select>'+(attendanceClient?'<div class="stat-grid"><div class="stat"><strong>'+total+'</strong><span>Sessões no período</span></div><div class="stat"><strong>'+sets+'</strong><span>Séries realizadas</span></div></div>'+graph(data)+'<p class="muted">Média: '+format(total/data.length)+' sessões por '+(attendancePeriod==='week'?'semana':'mês')+'.</p>':'<p class="muted">Seleciona um cliente para consultar o gráfico.</p>')+'</section>'
+ return '<section><h2>Assiduidade e atividade</h2><p class="muted">Apenas sessões concluídas com séries marcadas como realizadas. Os planos agendados não contam como presenças.</p><label>Cliente</label><select id="attendanceClient">'+options('clientes',attendanceClient)+'</select><div class="grid"><div><label>Período</label><select id="attendancePeriod"><option value="week" '+(attendancePeriod==='week'?'selected':'')+'>Semanal</option><option value="month" '+(attendancePeriod==='month'?'selected':'')+'>Mensal</option></select></div><div><label>Últimos períodos</label><select id="attendanceRange">'+[3,6,12].map(n=>'<option value="'+n+'" '+(attendanceRange===String(n)?'selected':'')+'>'+n+'</option>').join('')+'</select></div></div><label>Indicador</label><select id="attendanceMetric">'+[['count','Sessões realizadas'],['sets','Séries realizadas'],['reps','Repetições'],['volume','Volume (kg)']].map(([v,t])=>'<option value="'+v+'" '+(attendanceMetric===v?'selected':'')+'>'+t+'</option>').join('')+'</select>'+(attendanceClient?'<div class="stat-grid"><div class="stat"><strong>'+total+'</strong><span>Sessões no período</span></div><div class="stat"><strong>'+sets+'</strong><span>Séries realizadas</span></div></div>'+graph(data)+'<div class="actions"><button type="button" id="attendancePDF">Gerar e partilhar PDF</button></div><p class="muted">Média: '+format(total/data.length)+' sessões por '+(attendancePeriod==='week'?'semana':'mês')+'.</p>':'<p class="muted">Seleciona um cliente para consultar o gráfico.</p>')+'</section>'
  }
+ async function attendancePdf(){const K=window.GymBodyReportKit,c=get('clientes',attendanceClient);if(!c)throw Error('Seleciona um cliente.');const data=summary(),doc=await K.make('Assiduidade e atividade',c,formatPeriod(data[0].key)+' a '+formatPeriod(data.at(-1).key));doc.section('Resumo de atividade');doc.cards([['Sessões',data.reduce((n,r)=>n+r.count,0)],['Séries',data.reduce((n,r)=>n+r.sets,0)],['Repetições',data.reduce((n,r)=>n+r.reps,0)],['Volume (kg)',K.fmt(data.reduce((n,r)=>n+r.volume,0))]]);doc.section('Histórico por período');doc.table(['Período','Sessões','Séries','Rep.','Volume kg'],data.map(r=>[formatPeriod(r.key),r.count,r.sets,r.reps,K.fmt(r.volume)]),[54,30,30,32,40]);doc.graph(({count:'Sessões',sets:'Séries',reps:'Repetições',volume:'Volume (kg)'})[attendanceMetric],data.map(r=>({label:formatPeriod(r.key),value:r[attendanceMetric]})));doc.paragraph('Apenas sessões efetivamente concluídas. Registos manuais independentes não representam presenças.');return {blob:doc.finish(),filename:K.filename('Assiduidade',c)}}
+ window.GymBodyAttendanceReport={makePdf:attendancePdf};
  const priorReports=screens.relatorios;
  screens.relatorios=()=>priorReports()+attendance();
  const priorConfig=screens.config;
@@ -73,6 +75,7 @@
  const previousRender=render;
  render=function(){previousRender();apply();
   if(view==='config')document.getElementById('gymTheme')?.addEventListener('change',e=>{theme=e.target.value;try{localStorage.setItem(THEME_KEY,theme)}catch{}apply()});
+  if(view==='relatorios')document.getElementById('attendancePDF')?.addEventListener('click',async e=>{const b=e.currentTarget;b.disabled=true;try{const f=await attendancePdf();await window.GymBodyReportKit.deliver(f.blob,f.filename,'Assiduidade e atividade')}catch(err){alert(err.message)}finally{b.disabled=false}});
   if(view==='relatorios')for(const [key,set] of [['attendanceClient',v=>attendanceClient=v],['attendancePeriod',v=>attendancePeriod=v],['attendanceRange',v=>attendanceRange=v],['attendanceMetric',v=>attendanceMetric=v]])document.getElementById(key)?.addEventListener('change',e=>{set(e.target.value);render()});
  };
 })();
