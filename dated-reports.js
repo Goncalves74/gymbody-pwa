@@ -16,9 +16,9 @@ async function imageJPEG(src){
  const data=canvas.toDataURL('image/jpeg',.8);window.GymBodyImageDimensions.set(data,{width:canvas.width,height:canvas.height});return {data,w:canvas.width,h:canvas.height};
  }catch(_){return null}
 }
-async function pdf(plan){
+async function pdf(plan,sharedDoc){
  if(!window.GymBodyPDF)throw Error('O gerador de PDF não está disponível.');
- const doc=new GymBodyPDF(),c=get('clientes',plan.clienteId),rows=plan.exercicios||[];
+ const doc=sharedDoc||new GymBodyPDF(),c=get('clientes',plan.clienteId),rows=plan.exercicios||[];
  const ink=[23,59,56],green=[12,112,104],pale=[234,246,242],border=[195,218,211];
  const width=(v,size=9)=>Array.from(ascii(v)).reduce((sum,ch)=>sum+(ch===' '?0.25:ch==='i'||ch==='l'?0.27:ch==='W'||ch==='M'?0.9:0.52)*size/2.83465,0);
  const fit=(v,max,size=9)=>{const t=ascii(v);if(width(t,size)<=max)return t;let result=t;while(result.length&&width(result+'...',size)>max)result=result.slice(0,-1);return result+'...'};
@@ -31,7 +31,7 @@ async function pdf(plan){
  // All header text begins at the left margin: never depend on PDF right-alignment metrics.
  txt(fit(db.config?.ginasio||'GymBody',180,11),12,17,11,true);
  doc.setDrawColor(...border);doc.line(12,20,198,20);
- txt('GUIAO INDIVIDUAL DE TREINO',12,27,10,true);
+ txt(plan.contexto==='casa'?'GUIAO DE TREINO EM CASA':plan.contexto==='ginasio'?'GUIAO DE TREINO NO GINASIO':'GUIAO INDIVIDUAL DE TREINO',12,27,10,true);
  txt(fit('Cliente: '+(c?.nome||'Cliente removido'),180,9),12,35,9,true);
  txt('Data: '+fmtDate(plan.data),12,42,9);
  txt(fit('Sessao: '+(plan.nome||''),180,8),12,49,8);
@@ -71,7 +71,7 @@ async function pdf(plan){
  pages.forEach((cols,pageIndex)=>{if(pageIndex)doc.addPage();header();for(let k=0;k<2;k++)for(const box of cols[k])drawCard(box,k);
    doc.setDrawColor(...border);doc.line(12,286,198,286);txt('GymBody  |  Exercicios por ordem numerica',12,292,7.5);txt('Pagina '+(pageIndex+1)+'/'+pages.length,150,292,7.5);
  });
- const blob=doc.output('blob'),filename='GymBody_Treino_'+safe(c?.nome||'Cliente')+'_'+plan.data+'.pdf';
+ if(sharedDoc)return;const blob=doc.output('blob'),filename='GymBody_Treino_'+safe(c?.nome||'Cliente')+'_'+plan.data+'.pdf';
  return {blob,filename};
 }
 async function deliver(plan,share){
@@ -95,6 +95,7 @@ function sessions(){
   const date=document.querySelector('#sessionDate');if(date)date.value=p.data;
  },true);
 }
-window.GymBodyDatedPDF={deliver};
+async function deliverWeek(rows){if(!rows.length)throw Error('Não existem planos selecionados.');if(rows.some(p=>p.clienteId!==rows[0].clienteId))throw Error('Os treinos têm de pertencer ao mesmo cliente.');const doc=new GymBodyPDF();for(let i=0;i<rows.length;i++){if(i)doc.addPage();await pdf(rows[i],doc)}const filename='GymBody_Programa_'+safe(get('clientes',rows[0].clienteId)?.nome||'Cliente')+'_'+rows[0].data+'.pdf',blob=doc.output('blob'),file=new File([blob],filename,{type:'application/pdf'});if(navigator.share&&navigator.canShare?.({files:[file]})){try{await navigator.share({files:[file],title:'Programa semanal'});return}catch(e){if(e.name==='AbortError')return}}const url=URL.createObjectURL(blob),a=document.createElement('a');a.href=url;a.download=filename;document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),60000);alert('PDF guardado. Partilha-o a partir de Ficheiros.')}
+window.GymBodyDatedPDF={deliver,deliverWeek};
 // PDF sharing is invoked directly from each dated plan card.
 })();
