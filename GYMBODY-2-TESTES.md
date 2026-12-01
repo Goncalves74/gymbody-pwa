@@ -8,3 +8,8 @@
 
 ## v68.1
 - Cada contribuição gera histórico individual automaticamente, por exercício e cliente; uma sessão por desafio e participante. Reabrir, fechar, importar e recarregar não duplica. Anular no desafio corrige histórico e relatórios. Contribuições sem carga ou séries não inventam volume ou recordes. Exercício existente por nome exato ou singular/plural simples; caso não exista, cria-se na biblioteca (grupo Outro). Testar também falha de armazenamento e importação de desafio antigo.
+
+## v68.2
+- Seletor de grupo muscular e exercício a partir da biblioteca local, catálogo base e Atlas online opcional. Seleção por identificador, não por texto livre. Nome opcional (gerado pela data). Data, participantes, exercício e objetivo validados com mensagem específica. Linhas extra intocadas ignoradas; duplicados bloqueados. Testar no iPhone com modo escuro e sem internet.
+
+- v68.2: botão Registar por voz destacado no Início, ficha pessoal e Sessões. O atalho seleciona cliente e abre a sessão livre; mantém sessão livre do mesmo cliente sem apagar séries. Testar revisão e gravação, alternância de cliente e acesso ao microfone iOS.
