@@ -1,5 +1,7 @@
 const {test,expect}=require('@playwright/test');
 async function seed(page){
+ // The backup reminder has independent coverage; do not allow its delayed modal to obscure these scenarios.
+ await page.addInitScript(()=>localStorage.setItem('gymbody-backup-last-reminder-v1',String(Date.now())));
  await page.goto('/');
  await page.evaluate(()=>{db.clientes.push({id:'c68a',nome:'Ana Teste',numero:'68A'},{id:'c68b',nome:'Bruno Teste',numero:'68B'});db.exercicios.push({id:'e68',nome:'Agachamento',grupo:'Pernas'});save();view='inicio';render()});
  await page.locator('#gymBackupLater').click({timeout:1000}).catch(()=>{});
