@@ -13,3 +13,6 @@
 - Seletor de grupo muscular e exercício a partir da biblioteca local, catálogo base e Atlas online opcional. Seleção por identificador, não por texto livre. Nome opcional (gerado pela data). Data, participantes, exercício e objetivo validados com mensagem específica. Linhas extra intocadas ignoradas; duplicados bloqueados. Testar no iPhone com modo escuro e sem internet.
 
 - v68.2: botão Registar por voz destacado no Início, ficha pessoal e Sessões. O atalho seleciona cliente e abre a sessão livre; mantém sessão livre do mesmo cliente sem apagar séries. Testar revisão e gravação, alternância de cliente e acesso ao microfone iOS.
+
+## v68.3 — notas rápidas
+- Substitui reconhecimento de voz e parser por notas de texto livre por cliente. Ditado nativo do teclado iOS, sem interpretação obrigatória. Guardar várias notas, editar, eliminar individualmente ou todas. Registo oficial abre sessão manual com nota visível, só contabiliza após guardar; apagar nota não elimina sessão. Testar cópia/importação e isolamento dos clientes. Testar ditado do teclado num iPhone real.

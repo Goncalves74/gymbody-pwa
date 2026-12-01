@@ -19,18 +19,29 @@ test('client hub opens preselected home plan and free session',async({page})=>{
  await expect(page.locator('#sessionClient')).toHaveValue('c68a');
  expect(errors).toEqual([]);
 });
-test('voice text review becomes completed sets only after confirmation',async({page})=>{
+test('free notes do not count as training until a selected note becomes a completed session',async({page})=>{
  await seed(page);page.on('dialog',d=>d.accept());
  await page.locator('[data-gb2-client="c68a"]').click();
- await page.locator('[data-gb2-action="free"]').click();
- await page.locator('#gb2-voice-text').fill('Agachamento, 3 séries de 12 repetições com 20 kg');
- await page.locator('#gb2-parse').click();
- await expect(page.locator('#gb2-voice-preview')).toContainText('3 × 12 rep. · 20 kg');
- await page.locator('#gb2-voice-apply').click();
- await expect(page.locator('[data-field="done"]:checked')).toHaveCount(3);
- await page.locator('#saveSession').click();
- expect(await page.evaluate(()=>db.sessoes.find(s=>s.clienteId==='c68a').exercicios[0].series.map(x=>[x.reps,x.carga,x.done]))).toEqual([[12,20,true],[12,20,true],[12,20,true]]);
+ await page.locator('[data-gb2-action="voice"]').click();
+ for(const text of ['10 agachamentos três séries 10 repetições','Rever técnica','Nota sem formato e sem exercícios']){await page.locator('#gb2-note-text').fill(text);await page.locator('#gb2-note-save').click()}
+ expect(await page.evaluate(()=>[(db.notasRapidas||[]).length,db.sessoes.length,db.registos.length])).toEqual([3,0,0]);
+ await page.reload();await page.locator('[data-gb2-client="c68a"]').click();
+ await expect(page.locator('#app')).toContainText('Bloco de notas (3)');
+ await page.locator('[data-gb2-action="voice"]').click();
+ const first=page.locator('article').filter({hasText:'10 agachamentos três séries 10 repetições'});
+ await first.locator('[data-gb2-note-register]').click();
+ await expect(page.locator('#gb2-note-reference')).toContainText('10 agachamentos');
+ await page.locator('#sessionExercise').selectOption('e68');await page.locator('#addExercise').click();
+ await page.locator('[data-field="done"]').check();await page.locator('#saveSession').click();
+ expect(await page.evaluate(()=>[db.sessoes.length,db.registos.length,db.notasRapidas.length,!!db.sessoes[0].notaRapidaId])).toEqual([1,1,3,true]);
+ await page.locator('#gb2-session-voice-shortcut button').click();
+ await expect(page.locator('article').filter({hasText:'10 agachamentos três séries 10 repetições'})).toContainText('Registada no treino');
+ await expect(page.locator('[data-gb2-note-register]')).toHaveCount(2);
+ await page.locator('[data-gb2-action="deleteallnotes"]').click();
+ expect(await page.evaluate(()=>[db.notasRapidas.length,db.sessoes.length,db.registos.length])).toEqual([0,1,1]);
+ await page.reload();expect(await page.evaluate(()=>[db.notasRapidas.length,db.sessoes.length,db.registos.length])).toEqual([0,1,1]);
 });
+
 test('group challenge decrements, persists and reverses contributions',async({page})=>{
  await seed(page);page.on('dialog',d=>d.accept());
  await page.locator('[data-gb2-action="group"]').click();
@@ -116,23 +127,18 @@ test('group picker filters broad muscle group, validates specific fields and sta
 });
 
 
-test('direct voice shortcuts are visible on home, client and sessions',async({page})=>{
- await seed(page);
- await expect(page.locator('#gb2-home-voice button')).toBeVisible();
+test('quick notes are accessible, editable and isolated by client',async({page})=>{
+ await seed(page);page.on('dialog',d=>d.accept());
  await page.locator('#gb2-home-voice button').click();
  await page.locator('[data-gb2-action="openvoice"]').click();
  await expect(page.locator('#gb2-voice-client-error')).toContainText('Seleciona primeiro o cliente');
- await page.locator('#gb2-voice-client').selectOption('c68a');
- await page.locator('[data-gb2-action="openvoice"]').click();
- await expect(page.locator('#sessionClient')).toHaveValue('c68a');
- await expect(page.locator('#gb2-mic')).toBeVisible();
- await page.locator('#gb2-voice-text').fill('Agachamento, 3 séries de 12 repetições com 20 kg');
- await page.locator('#gb2-parse').click();
- await expect(page.locator('#gb2-voice-preview')).toContainText('3 × 12 rep.');
- await page.evaluate(()=>{view='inicio';render()});
- await page.locator('[data-gb2-client="c68b"]').click();
- await page.locator('[data-gb2-action="voice"]').click();
- await expect(page.locator('#sessionClient')).toHaveValue('c68b');
- await expect(page.locator('#gb2-voice-text')).toHaveValue('');
+ await page.locator('#gb2-voice-client').selectOption('c68a');await page.locator('[data-gb2-action="openvoice"]').click();
+ await page.locator('#gb2-note-text').fill('Apontamento livre');await page.locator('#gb2-note-save').click();
+ await page.locator('[data-gb2-note-edit]').click();await page.locator('#gb2-note-text').fill('Apontamento corrigido');await page.locator('#gb2-note-save').click();
+ await expect(page.locator('article')).toContainText('Apontamento corrigido');
+ await page.evaluate(()=>{view='inicio';render()});await page.locator('[data-gb2-client="c68b"]').click();await page.locator('[data-gb2-action="voice"]').click();
+ await expect(page.locator('[data-gb2-note-register]')).toHaveCount(0);await expect(page.locator('#gb2-note-text')).toHaveValue('');
+ await page.locator('[data-gb2-action="noteback"]').click();await page.locator('[data-gb2-action="free"]').click();
  await expect(page.locator('#gb2-session-voice-shortcut button')).toBeVisible();
+ await page.locator('#gb2-session-voice-shortcut button').click();await expect(page.locator('#gb2-note-text')).toBeVisible();
 });
