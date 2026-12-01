@@ -49,7 +49,7 @@ document.getElementById('import')?.addEventListener('change',async e=>{
   const raw=JSON.parse(await f.text());
   if(!raw||![1,2].includes(raw.version)||!raw.data||typeof raw.data!=='object'||Array.isArray(raw.data))throw Error('Formato ou versão de cópia inválidos.');
   const required=['clientes','exercicios','planos','registos'];
-  const collections=['clientes','exercicios','planos','registos','avaliacoes','sessoes','planosDatados','modelosTreino','marcacoes'];
+  const collections=['clientes','exercicios','planos','registos','avaliacoes','sessoes','planosDatados','modelosTreino','marcacoes','desafiosGrupo'];
   if(!required.every(k=>Array.isArray(raw.data[k])))throw Error('A cópia não contém as coleções obrigatórias.');
   if(collections.some(k=>k in raw.data&&!Array.isArray(raw.data[k])))throw Error('Uma coleção de dados tem formato inválido.');
   if('config'in raw.data&&(!raw.data.config||typeof raw.data.config!=='object'||Array.isArray(raw.data.config)))throw Error('Definições inválidas.');

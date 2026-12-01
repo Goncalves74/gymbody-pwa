@@ -35,6 +35,7 @@ function sharePicker(){const plans=db.planosDatados.filter(p=>p.clienteId&&get('
 screens.planos=()=>mode==='catalog'?catalog():mode==='home'?landing():backButton()+(mode==='choose'?choosePlan():mode==='history'?historyPicker()+history()+modelsPanel():mode==='share'?sharePicker():mode==='edit'?(planKind==='individual'?selector():genericSelector())+list()+(planKind==='individual'?'<section><button type="button" class="secondary" id="datedSaveModel">Guardar como modelo reutilizável</button></section>':''):'<section><p>Opção indisponível.</p></section>');
 
 window.GymBodyPlansSection=()=>mode;
+window.GymBodyOpenClientPlans=function(key,action,location){if(!get('clientes',key))return;client=key;view='planos';shareAfterSave=false;planKind='individual';if(action==='new'){editing='';draft=[];name='';date=today();hora='';duracao=60;tipo=location==='casa'?'Treino em casa':'Treino no ginásio';mode='edit';shareAfterSave=true}else{mode='history'}render();window.scrollTo(0,0)};
 function refresh(){render()}
 function bind(){
  if(view!=='planos')return;
