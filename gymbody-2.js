@@ -2,7 +2,7 @@
 (function(){
 const $=s=>root.querySelector(s), arr=k=>Array.isArray(db[k])?db[k]:[], norm=s=>String(s||'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase().trim().replace(/\s+/g,' '), safe=h;
 const button=(label,action,cls='')=>'<button type="button" class="'+cls+'" data-gb2-action="'+action+'">'+label+'</button>';
-let clientKey='',challengeKey='',draftTargets=[{name:'',target:100}],draftPeople=[],draftTitle='',draftDate=today(),voiceText='',voicePreview=[],voiceRecognition=null,voiceClient='';
+let clientKey='',challengeKey='',draftTargets=[{group:'',key:'',target:100}],draftPeople=[],draftTitle='',draftDate=today(),voiceText='',voicePreview=[],voiceRecognition=null,voiceClient='';
 const css=document.createElement('style');css.textContent='.gb2-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}.gb2-grid button{min-height:54px;white-space:normal}.gb2-meter{height:12px;width:100%;border-radius:8px;overflow:hidden;background:var(--line,#ddd)}.gb2-meter span{display:block;height:100%;background:var(--primary)}.gb2-number{font-size:2rem;font-weight:800;letter-spacing:-.05em}.gb2-check{display:flex;align-items:center;gap:8px;padding:8px 0}.gb2-check input{width:auto;min-height:auto}.gb2-clientlist button{width:100%;text-align:left;margin:4px 0}.gb2-target{display:grid;grid-template-columns:minmax(0,2fr) minmax(0,1fr) auto;gap:6px;align-items:end}.gb2-target input{min-width:0;width:100%;box-sizing:border-box}.gb2-target button{padding:10px}';document.head.appendChild(css);
 function go(v){view=v;render();window.scrollTo(0,0)}
 function openClient(key){if(!get('clientes',key))return;clientKey=key;go('cliente2')}
@@ -65,9 +65,9 @@ function projectChallenges(data){
  return {...data,exercicios:catalog,sessoes:sessions,registos:records,desafiosGrupo:migrated};
 }
 window.GymBodyProjectChallenges=projectChallenges;
-function updateChallenges(next){
+function updateChallenges(next,extraExercises=[]){
  const old={desafiosGrupo:db.desafiosGrupo,exercicios:db.exercicios,sessoes:db.sessoes,registos:db.registos};
- try{const projected=projectChallenges({...db,desafiosGrupo:next});for(const key of Object.keys(old))db[key]=projected[key];if(!save()){Object.assign(db,old);return false}return true}
+ try{const projected=projectChallenges({...db,exercicios:[...db.exercicios,...extraExercises],desafiosGrupo:next});for(const key of Object.keys(old))db[key]=projected[key];if(!save()){Object.assign(db,old);return false}return true}
  catch(e){Object.assign(db,old);alert('Não foi possível atualizar o desafio: '+e.message);return false}
 }
 if(Array.isArray(db.desafiosGrupo)&&db.desafiosGrupo.length){
@@ -77,19 +77,70 @@ const total=(c,t)=>c.entries.filter(e=>e.targetId===t.id).reduce((n,e)=>n+e.reps
 const completed=c=>c.targets.every(t=>total(c,t)>=t.target);
 const status=c=>c.closed?'Encerrado':completed(c)?'Objetivo alcançado':'Em curso';
 const challenge=()=>collection().find(c=>c.id===challengeKey);
-function targetInputs(){return draftTargets.map((t,i)=>'<div class="gb2-target"><div><label>Exercício</label><input data-gb2-name="'+i+'" maxlength="100" value="'+safe(t.name)+'" placeholder="Agachamentos" list="gb2-exercises"></div><div><label>Objetivo</label><input type="number" min="1" max="1000000" step="1" inputmode="numeric" data-gb2-target="'+i+'" value="'+safe(t.target)+'"></div><button type="button" class="secondary" data-gb2-remove="'+i+'" aria-label="Retirar exercício">×</button></div>').join('')}
+let groupRemote=[],groupRemoteLoading=false,groupRemoteError='';
+const broadGroup=g=>({Quadríceps:'Pernas',Isquiotibiais:'Pernas',Glúteos:'Pernas',Gémeos:'Pernas',Bíceps:'Braços',Tríceps:'Braços',Antebraços:'Braços'})[g]||g||'Outro';
+function groupCatalog(){
+ const local=db.exercicios.filter(e=>e.medicao!=='tempo').map(e=>({...e,key:'local:'+e.id,source:'local'}));
+ const atlas=(window.GymBodyExerciseCatalog?.catalog||[]).filter(e=>e.medicao!=='tempo'&&!db.exercicios.some(x=>(x.code&&x.code===e.code)||norm(x.nome)===norm(e.nome)||norm(x.nome)===norm(e.nomeAnterior))).map(e=>({...e,key:'atlas:'+e.code,source:'atlas'}));
+ const remote=groupRemote.filter(e=>e.medicao!=='tempo'&&!db.exercicios.some(x=>x.repdbId===e.repdbId||norm(x.nome)===norm(e.nome))&&!atlas.some(x=>norm(x.nome)===norm(e.nome))).map(e=>({...e,key:'remote:'+e.repdbId,source:'remote'}));
+ return [...local,...atlas,...remote].sort((a,b)=>a.nome.localeCompare(b.nome,'pt'));
+}
+function groupsFor(all){const allGroups=new Set(all.flatMap(e=>[e.grupo||'Outro',broadGroup(e.grupo)]));const main=['Pernas','Peito','Costas','Ombros','Braços','Core','Cardio','Outro'];return [...main.filter(g=>allGroups.has(g)),...[...allGroups].filter(g=>!main.includes(g)).sort((a,b)=>a.localeCompare(b,'pt'))]}
+function groupOptions(t,i,all){const group=t.group;return '<option value="">Selecionar exercício</option>'+all.filter(e=>!group||e.grupo===group||broadGroup(e.grupo)===group||e.key===t.key).map(e=>'<option value="'+safe(e.key)+'" '+(e.key===t.key?'selected':'')+'>'+safe(e.nome)+(e.nomeAnterior?' — '+safe(e.nomeAnterior):'')+'</option>').join('')}
+function targetInputs(){const all=groupCatalog(),groups=groupsFor(all);return draftTargets.map((t,i)=>'<article class="item gb2-select-target"><strong>Exercício '+(i+1)+'</strong><label for="gb2-group-'+i+'">Grupo muscular</label><select id="gb2-group-'+i+'" data-gb2-group="'+i+'"><option value="">Todos os grupos</option>'+groups.map(g=>'<option value="'+safe(g)+'" '+(g===t.group?'selected':'')+'>'+safe(g)+'</option>').join('')+'</select><label for="gb2-exercise-'+i+'">Exercício</label><select id="gb2-exercise-'+i+'" data-gb2-exercise="'+i+'">'+groupOptions(t,i,all)+'</select><label for="gb2-target-'+i+'">Objetivo (repetições)</label><input id="gb2-target-'+i+'" type="number" min="1" max="1000000" step="1" inputmode="numeric" data-gb2-target="'+i+'" value="'+safe(t.target)+'"><div class="actions"><button type="button" class="secondary" data-gb2-remove="'+i+'">Retirar exercício</button></div></article>').join('')}
+async function loadGroupRemote(){
+ if(groupRemoteLoading)return;
+ groupRemoteLoading=true;groupRemoteError='';const b=$('#gb2-load-atlas'),status=$('#gb2-atlas-status');if(b)b.disabled=true;if(status)status.textContent='A carregar Atlas online…';
+ try{const rows=await window.GymBodyAllExercises();groupRemote=rows.map(x=>window.GymBodyRepDBInfo(x))}
+ catch(e){groupRemoteError='Atlas online indisponível. Podes continuar com a biblioteca local e o catálogo base.'}
+ finally{groupRemoteLoading=false;if(view==='desafios'&&challengeMode==='new'&&$('#gb2-title')){retainForm();render()}}
+}
+function formError(message,selector){const el=$('#gb2-form-error');if(el){el.hidden=false;el.textContent=message}const field=$(selector);if(field){field.focus();field.scrollIntoView({block:'center',behavior:'smooth'})}else el?.scrollIntoView({block:'center',behavior:'smooth'})}
+function validChallengeDate(value){if(!/^\d{4}-\d{2}-\d{2}$/.test(value))return false;const d=new Date(value+'T12:00:00');return !Number.isNaN(d.getTime())&&d.getFullYear()===Number(value.slice(0,4))&&d.getMonth()+1===Number(value.slice(5,7))&&d.getDate()===Number(value.slice(8,10))}
 function challengeList(){return '<section><h2>Desafios de grupo</h2><p>Objetivos coletivos e contribuições individuais em tempo real. Cada contribuição atualiza automaticamente a ficha pessoal do participante.</p>'+button('Novo desafio','newchallenge')+'</section><section><h2>Histórico</h2>'+(collection().slice().reverse().map(c=>'<article class="item"><strong>'+safe(c.title)+'</strong><p>'+safe(c.date)+' · '+c.people.length+' participantes · '+status(c)+'</p><button type="button" data-gb2-challenge="'+safe(c.id)+'">Abrir desafio</button></article>').join('')||'<p class="muted">Ainda não existem desafios.</p>')+'</section>'}
-function challengeForm(){return '<section>'+button('‹ Voltar','challengeList','secondary')+'<h2>Novo desafio de grupo</h2><label>Nome</label><input id="gb2-title" maxlength="100" value="'+safe(draftTitle)+'" placeholder="Desafio de pernas"><label>Data</label><input id="gb2-date" type="date" value="'+safe(draftDate)+'"><h3>Participantes</h3>'+db.clientes.map(c=>'<label class="gb2-check"><input type="checkbox" data-gb2-person="'+safe(c.id)+'" '+(draftPeople.includes(c.id)?'checked':'')+'>'+safe(c.nome)+'</label>').join('')+'<h3>Objetivos coletivos</h3><p class="muted">Escolhe o nome da biblioteca; se ainda não existir, será criado um exercício de repetições.</p><datalist id="gb2-exercises">'+db.exercicios.map(e=>'<option value="'+safe(e.nome)+'"></option>').join('')+'</datalist>'+targetInputs()+'<div class="actions">'+button('+ Exercício','addtarget','secondary')+button('Iniciar desafio','startchallenge')+'</div></section>'}
+function challengeForm(){return '<section>'+button('‹ Voltar','challengeList','secondary')+'<h2>Novo desafio de grupo</h2><label for="gb2-title">Nome (opcional)</label><input id="gb2-title" maxlength="100" value="'+safe(draftTitle)+'" placeholder="Desafio de grupo"><label for="gb2-date">Data</label><input id="gb2-date" type="date" value="'+safe(draftDate)+'"><h3>Participantes</h3><p class="muted" id="gb2-people-count">'+draftPeople.length+' selecionados</p>'+db.clientes.map(c=>'<label class="gb2-check"><input type="checkbox" data-gb2-person="'+safe(c.id)+'" '+(draftPeople.includes(c.id)?'checked':'')+'>'+safe(c.nome)+'</label>').join('')+'<h3>Objetivos coletivos</h3><p class="muted">Escolhe o grupo muscular e depois o exercício. A biblioteca local e o catálogo base estão disponíveis sem internet.</p><div class="actions"><button type="button" id="gb2-load-atlas" class="secondary" '+(groupRemoteLoading?'disabled':'')+'>Carregar Atlas completo online</button></div><p id="gb2-atlas-status" role="status">'+safe(groupRemoteError||(groupRemote.length?groupRemote.length+' exercícios do Atlas carregados.':groupRemoteLoading?'A carregar…':''))+'</p>'+targetInputs()+'<div class="actions">'+button('+ Exercício','addtarget','secondary')+button('Iniciar desafio','startchallenge')+'</div><p id="gb2-form-error" role="alert" hidden style="font-weight:700;color:inherit;border:2px solid #d7764b;padding:12px;border-radius:10px"></p></section>'}
 function challengeDetail(c){return '<section>'+button('‹ Todos os desafios','challengeList','secondary')+'<h2>'+safe(c.title)+'</h2><p>'+safe(c.date)+' · '+status(c)+'</p>'+c.targets.map(t=>{const n=total(c,t);return '<article class="item"><strong>'+safe(t.name)+'</strong><div class="gb2-number">'+Math.max(0,t.target-n)+'</div><p>Em falta · '+n+' realizadas / '+t.target+' objetivo'+(n>t.target?' · '+(n-t.target)+' extra':'')+'</p><div class="gb2-meter" role="progressbar" aria-label="'+safe(t.name)+'" aria-valuenow="'+Math.min(n,t.target)+'" aria-valuemax="'+t.target+'"><span style="width:'+Math.min(100,n/t.target*100)+'%"></span></div></article>'}).join('')+'</section>'+(!c.closed?'<section><h2>Registar contribuição</h2><form id="gb2-entry"><label>Participante</label><select name="person" required><option value="">Selecionar</option>'+c.people.map(p=>'<option value="'+safe(p.id)+'">'+safe(p.name)+'</option>').join('')+'</select><label>Exercício</label><select name="target" required><option value="">Selecionar</option>'+c.targets.map(t=>'<option value="'+safe(t.id)+'">'+safe(t.name)+'</option>').join('')+'</select><label>Repetições realizadas</label><input name="reps" required type="number" inputmode="numeric" min="1" max="1000000" step="1"><div class="actions"><button>Registar e descontar</button>'+button('Encerrar desafio','closechallenge','secondary')+'</div></form></section>':'<section>'+button('Reabrir desafio','reopenchallenge','secondary')+'</section>')+'<section><h2>Contribuição por participante</h2>'+c.people.map(p=>'<article class="item"><strong>'+safe(p.name)+'</strong><p>'+c.targets.map(t=>safe(t.name)+': '+c.entries.filter(e=>e.personId===p.id&&e.targetId===t.id).reduce((n,e)=>n+e.reps,0)).join(' · ')+'</p></article>').join('')+'</section><section><h2>Registos</h2>'+(c.entries.slice().reverse().map(e=>'<article class="item"><strong>'+safe(c.people.find(p=>p.id===e.personId)?.name)+' · '+e.reps+' rep.</strong><p>'+safe(c.targets.find(t=>t.id===e.targetId)?.name)+'</p>'+(!c.closed?'<button type="button" class="danger" data-gb2-undo="'+safe(e.id)+'">Anular registo</button>':'')+'</article>').join('')||'<p class="muted">Sem contribuições.</p>')+'</section>'}
 let challengeMode='list';
 screens.desafios=()=>challengeMode==='new'?challengeForm():challengeMode==='detail'&&challenge()?challengeDetail(challenge()):challengeList();
-function retainForm(){if(!$('#gb2-title'))return;draftTitle=$('#gb2-title').value;draftDate=$('#gb2-date').value;draftPeople=[...root.querySelectorAll('[data-gb2-person]:checked')].map(e=>e.dataset.gb2Person);draftTargets=draftTargets.map((t,i)=>({name:$('[data-gb2-name="'+i+'"]').value,target:$('[data-gb2-target="'+i+'"]').value}))}
+function retainForm(){if(!$('#gb2-title'))return;draftTitle=$('#gb2-title').value;draftDate=$('#gb2-date').value;draftPeople=[...root.querySelectorAll('[data-gb2-person]:checked')].map(e=>e.dataset.gb2Person);draftTargets=draftTargets.map((t,i)=>({group:$('[data-gb2-group="'+i+'"]').value,key:$('[data-gb2-exercise="'+i+'"]').value,target:$('[data-gb2-target="'+i+'"]').value}))}
 const replaceChallenge=c=>updateChallenges(collection().map(x=>x.id===c.id?c:x));
-function challengeAction(a){if(a==='challengeList'){challengeMode='list';render()}else if(a==='newchallenge'){draftTitle='';draftDate=today();draftTargets=[{name:'',target:100}];draftPeople=[];challengeMode='new';render()}else if(a==='addtarget'){retainForm();draftTargets.push({name:'',target:100});render()}else if(a==='startchallenge'){retainForm();const title=draftTitle.trim(),targets=draftTargets.map(t=>({id:id(),name:t.name.trim(),target:Number(t.target)})),people=draftPeople.map(k=>get('clientes',k)).filter(Boolean).map(c=>({id:c.id,name:c.nome}));if(!title||!draftDate||!people.length||!targets.length||targets.some(t=>!t.name||!Number.isInteger(t.target)||t.target<1||t.target>1000000)||new Set(targets.map(t=>norm(t.name))).size!==targets.length)return alert('Preenche nome, data, participantes e objetivos válidos, sem exercícios repetidos.');const c={id:id(),title,date:draftDate,targets,people,entries:[],closed:false};if(updateChallenges([...collection(),c])){challengeKey=c.id;challengeMode='detail';render()}}else if(a==='closechallenge'||a==='reopenchallenge'){const c=challenge();if(!c)return;if(a==='closechallenge'&&!confirm('Encerrar este desafio?'))return;if(replaceChallenge({...c,closed:a==='closechallenge'}))render()}}
+function challengeAction(a){
+ if(a==='challengeList'){challengeMode='list';render()}
+ else if(a==='newchallenge'){draftTitle='';draftDate=today();draftTargets=[{group:'',key:'',target:100}];draftPeople=[];challengeMode='new';render()}
+ else if(a==='addtarget'){retainForm();draftTargets.push({group:'',key:'',target:100});render()}
+ else if(a==='startchallenge'){
+  retainForm();
+  if(!validChallengeDate(draftDate))return formError('Seleciona uma data válida para o desafio.','#gb2-date');
+  const people=draftPeople.map(k=>get('clientes',k)).filter(Boolean).map(c=>({id:c.id,name:c.nome}));
+  if(!people.length)return formError('Seleciona pelo menos um participante.','[data-gb2-person]');
+  const all=groupCatalog(),targets=[],extra=[],seen=new Set();
+  for(let i=0;i<draftTargets.length;i++){
+   const t=draftTargets[i];
+   // An untouched extra row is not a selected exercise and must not prevent starting.
+   if(!t.key&&!t.group&&Number(t.target)===100)continue;
+   const ex=all.find(x=>x.key===t.key);
+   if(!ex)return formError('Escolhe o exercício na linha '+(i+1)+'.','#gb2-exercise-'+i);
+   const target=Number(t.target);
+   if(!String(t.target).trim()||!Number.isInteger(target)||target<1||target>1000000)return formError('Indica um objetivo inteiro entre 1 e 1 000 000 para '+ex.nome+'.','#gb2-target-'+i);
+   const canonical=norm(ex.nome);
+   if(seen.has(ex.key)||seen.has('name:'+canonical))return formError('O exercício '+ex.nome+' já está no desafio.','#gb2-exercise-'+i);
+   seen.add(ex.key);seen.add('name:'+canonical);
+   let exerciseId=ex.id;
+   if(ex.source!=='local'){exerciseId=id();const {key,source,id:ignored,...info}=ex;extra.push({...info,id:exerciseId,medicao:'reps'})}
+   targets.push({id:id(),name:ex.nome,exerciseId,target});
+  }
+  if(!targets.length)return formError('Seleciona pelo menos um exercício.','#gb2-exercise-0');
+  const c={id:id(),title:draftTitle.trim()||'Desafio de grupo — '+draftDate.slice(8)+'/'+draftDate.slice(5,7)+'/'+draftDate.slice(0,4),date:draftDate,targets,people,entries:[],closed:false};
+  if(updateChallenges([...collection(),c],extra)){challengeKey=c.id;challengeMode='detail';render();window.scrollTo(0,0)}
+ }else if(a==='closechallenge'||a==='reopenchallenge'){const c=challenge();if(!c)return;if(a==='closechallenge'&&!confirm('Encerrar este desafio?'))return;if(replaceChallenge({...c,closed:a==='closechallenge'}))render()}
+}
 function bindChallenge(){
+$('#gb2-load-atlas')?.addEventListener('click',loadGroupRemote);
+root.querySelectorAll('[data-gb2-group]').forEach(el=>el.addEventListener('change',()=>{const i=Number(el.dataset.gb2Group);retainForm();draftTargets[i].group=el.value;draftTargets[i].key='';const select=$('#gb2-exercise-'+i);select.innerHTML=groupOptions(draftTargets[i],i,groupCatalog());select.value=''}));
+root.querySelectorAll('[data-gb2-person]').forEach(el=>el.addEventListener('change',()=>{const count=$('#gb2-people-count');if(count)count.textContent=root.querySelectorAll('[data-gb2-person]:checked').length+' selecionados'}));
 root.querySelectorAll('[data-gb2-action]').forEach(b=>b.onclick=()=>challengeAction(b.dataset.gb2Action));
 root.querySelectorAll('[data-gb2-challenge]').forEach(b=>b.onclick=()=>{challengeKey=b.dataset.gb2Challenge;challengeMode='detail';render()});
-root.querySelectorAll('[data-gb2-remove]').forEach(b=>b.onclick=()=>{retainForm();if(draftTargets.length>1)draftTargets.splice(Number(b.dataset.gb2Remove),1);render()});
+root.querySelectorAll('[data-gb2-remove]').forEach(b=>b.onclick=()=>{retainForm();if(draftTargets.length>1)draftTargets.splice(Number(b.dataset.gb2Remove),1);else draftTargets=[{group:'',key:'',target:100}];render()});
 $('#gb2-entry')?.addEventListener('submit',e=>{e.preventDefault();const c=challenge(),f=new FormData(e.target),personId=String(f.get('person')),targetId=String(f.get('target')),reps=Number(f.get('reps'));if(!c||c.closed||!c.people.some(p=>p.id===personId)||!c.targets.some(t=>t.id===targetId)||!Number.isInteger(reps)||reps<1||reps>1000000)return alert('Confirma os dados da contribuição.');if(replaceChallenge({...c,entries:[...c.entries,{id:id(),personId,targetId,reps,at:new Date().toISOString()}]})){render();const form=$('#gb2-entry');if(form){form.elements.person.value=personId;form.elements.target.value=targetId;form.elements.reps.focus()}}});
 root.querySelectorAll('[data-gb2-undo]').forEach(b=>b.onclick=()=>{const c=challenge();if(c&&!c.closed&&confirm('Anular esta contribuição?'))if(replaceChallenge({...c,entries:c.entries.filter(e=>e.id!==b.dataset.gb2Undo)}))render()});
 }
