@@ -2,7 +2,7 @@
 /* Integrates dated plans with reporting and native PDF sharing. */
 (function(){
 const esc=h,fmtDate=s=>/^\d{4}-\d{2}-\d{2}$/.test(s||'')?s.slice(8)+'/'+s.slice(5,7)+'/'+s.slice(0,4):s;
-const ascii=s=>String(s??'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').replace(/[^\x20-\xFF]/g,'?');
+const ascii=s=>String(s??'').replace(/[^\x20-\xFF]/g,'?');
 const safe=s=>ascii(s).replace(/[^a-z0-9_-]+/gi,'_').slice(0,50);
 const plans=()=>Array.isArray(db.planosDatados)?db.planosDatados:[];
 window.GymBodyImageDimensions=window.GymBodyImageDimensions||new Map();
@@ -26,51 +26,39 @@ async function pdf(plan){
  const right=(v,rightX,y,size=9,bold=false,color=ink)=>{const t=ascii(v);txt(t,rightX-width(t,size),y,size,bold,color)};
  const setRows=row=>Array.from({length:Math.max(1,Math.min(20,Number(row.series)||1))},(_,i)=>row.seriesDetalhe?.[i]||{reps:row.reps,carga:row.carga});
  const prepared=await Promise.all(rows.map(async(row,i)=>{const ex=get('exercicios',row.exercicioId);return {row,i,name:ex?.nome||'Exercicio removido',image:await imageJPEG(ex?.foto||ex?.repdbImage),sets:setRows(row)}}));
+ const logo=await imageJPEG(db.config?.logo);
  const header=()=>{
- doc.setFillColor(...green);doc.rect(0,0,210,9,'F');
- // All header text begins at the left margin: never depend on PDF right-alignment metrics.
- txt(fit(db.config?.ginasio||'GymBody',180,11),12,17,11,true);
- doc.setDrawColor(...border);doc.line(12,20,198,20);
- txt('GUIAO INDIVIDUAL DE TREINO',12,27,10,true);
- txt(fit('Cliente: '+(c?.nome||'Cliente removido'),180,9),12,35,9,true);
- txt('Data: '+fmtDate(plan.data),12,42,9);
- txt(fit('Sessao: '+(plan.nome||''),180,8),12,49,8);
- if(plan.tipo)txt(fit('Tipo de treino: '+plan.tipo,180,8),12,56,8);
- txt(fit('PT: '+(db.config?.pt||'Nao definido'),180,8),12,plan.tipo?63:56,8);
+ doc.setFillColor(25,34,38);doc.rect(0,0,210,29,'F');
+ doc.setFillColor(...green);doc.rect(0,29,210,2,'F');
+ txt(fit(db.config?.ginasio||'GymBody',logo?145:185,10),12,10,10,true,[255,255,255]);
+ txt('GUIÃO INDIVIDUAL DE TREINO',12,22,15,true,[255,255,255]);
+ if(logo){const scale=Math.min(28/logo.w,20/logo.h);doc.addImage(logo.data,'JPEG',168,4,logo.w*scale,logo.h*scale)}
+ txt(fit('Cliente: '+(c?.nome||'Cliente removido'),185,10),12,39,10,true);
+ txt(fit('PT: '+(db.config?.pt||'Não definido')+' | '+fmtDate(plan.data),185,9),12,46,9);
+ txt(fit('Sessão: '+(plan.nome||'')+' | '+(plan.tipo||''),185,9),12,53,9);
  };
- const top=plan.tipo?70:63,footer=282, gap=4,left=12,colW=91, usable=footer-top;
- const cardHeight=(entry,compact)=>{const rowStep=compact?6.3:7.2;const contentHeight=(compact?23:27)+entry.sets.length*rowStep;const imageHeight=entry.image?(compact?43:51):0;return Math.max(contentHeight,imageHeight)};
- let layout=null;
- for(const compact of [false,true]){
-   const cols=[[],[]],heights=[0,0];
-   for(const item of prepared){const h=cardHeight(item,compact);const k=heights[0]<=heights[1]?0:1;cols[k].push({item,y:top+heights[k],h});heights[k]+=h+gap}
-   if(Math.max(...heights)<=usable){layout={cols,compact};break}
+ let y=60,page=1;
+ const footer=()=>{doc.setDrawColor(...border);doc.line(12,282,198,282);txt('GymBody | Guia individual',12,289,8);txt('Página '+page,180,289,8)};
+ const ensure=h=>{if(y+h>278){footer();doc.addPage();page++;header();y=60}};
+ header();
+ for(const item of prepared){
+ const {row,i,name,image,sets}=item;
+ const timed=(row.medicao||get('exercicios',row.exercicioId)?.medicao)==='tempo';
+ const notes=String(row.notasPT||'').trim();
+ const noteLines=notes.match(/.{1,85}(?:\s|$)|.{1,85}/g)||[];
+ const h=Math.max(38,19+sets.length*5+noteLines.length*5);
+ ensure(h);
+ doc.setDrawColor(...border);doc.rect(12,y,186,h);
+ doc.setFillColor(...pale);doc.rect(12,y,186,10,'F');
+ txt(fit((i+1)+'. '+name,180,11),15,y+7,11,true);
+ if(image){const scale=Math.min(46/image.w,25/image.h);doc.addImage(image.data,'JPEG',15+(46-image.w*scale)/2,y+11,image.w*scale,image.h*scale)}
+ else txt('Sem imagem',16,y+22,8);
+ txt('Descanso: '+(row.descanso||0)+' s',65,y+15,9,true);
+ sets.forEach((set,j)=>txt((j+1)+'. série | '+(timed?(set.tempo??row.tempo??45)+' s':(set.reps??row.reps??10)+' rep.')+' | '+(set.carga??0)+' kg'+(set.tipo?' | '+set.tipo:''),65,y+21+j*5,9));
+ noteLines.forEach((n,j)=>txt(fit(n,130,8),65,y+21+sets.length*5+j*5,8));
+ y+=h+4;
  }
- // For long programmes, use extra pages instead of shrinking text until it becomes illegible.
- const compact=layout?.compact??true;
- const pages=[];if(layout){pages.push(layout.cols)}else{
-   let cols=[[],[]],heights=[0,0];
-   for(const item of prepared){const h=cardHeight(item,true);let k=heights[0]<=heights[1]?0:1;
-     if(heights[k]+h>usable&&heights[1-k]+h<=usable)k=1-k;
-     if(heights[k]+h>usable){pages.push(cols);cols=[[],[]];heights=[0,0];k=0}
-     cols[k].push({item,y:top+heights[k],h});heights[k]+=h+gap;
-   }pages.push(cols)
- }
- const drawCard=(box,k)=>{const {item,y,h}=box,{row,i,name,image,sets}=item,x=left+k*(colW+4),small=compact;
-   doc.setDrawColor(...border);doc.setLineWidth(.3);doc.rect(x,y,colW,h);
-   doc.setFillColor(...pale);doc.rect(x+.3,y+.3,colW-.6,small?12:15,'F');
-   doc.setFillColor(...green);doc.rect(x+2,y+2,10,10,'F');txt(String(i+1),x+7,y+9,10,true,[255,255,255]);
-   txt(fit(name,colW-18,small?8.4:9),x+14,y+9,small?8.4:9,true);
-   let yy=y+(small?18:21);
-   txt('Descanso: '+(row.descanso||0)+' s',x+3,yy,7.5);yy+=small?7:8;
-   const step=small?6.3:7.2;
-   sets.forEach((set,j)=>{const timed=(row.medicao||get('exercicios',row.exercicioId)?.medicao)==='tempo';const label=(j+1)+'.ª série: '+(timed?(set.tempo??row.tempo??45)+' s':(set.reps??row.reps??10)+' rep.')+'  |  '+String(set.carga??0).replace('.',',')+' kg';txt(fit(label,image?colW-39:colW-6,small?7.3:8),x+3,yy+j*step,small?7.3:8)});
-   if(image){const iw=small?29:35,ih=small?28:35,ratio=image.w/image.h;const dw=Math.min(iw,ih*ratio),dh=Math.min(ih,iw/ratio);doc.addImage(image.data,'JPEG',x+colW-dw-3,y+h-dh-3,dw,dh)}
-
- };
- pages.forEach((cols,pageIndex)=>{if(pageIndex)doc.addPage();header();for(let k=0;k<2;k++)for(const box of cols[k])drawCard(box,k);
-   doc.setDrawColor(...border);doc.line(12,286,198,286);txt('GymBody  |  Exercicios por ordem numerica',12,292,7.5);txt('Pagina '+(pageIndex+1)+'/'+pages.length,150,292,7.5);
- });
+ footer();
  const blob=doc.output('blob'),filename='GymBody_Treino_'+safe(c?.nome||'Cliente')+'_'+plan.data+'.pdf';
  return {blob,filename};
 }
