@@ -1,6 +1,6 @@
 'use strict';
 (function(){
-const colors={dark:[16,59,57],green:[8,125,116],pale:[233,246,242],ink:[23,59,56],muted:[91,115,111],line:[208,225,220],white:[255,255,255]};
+const colors={dark:[25,34,38],green:[8,125,116],pale:[233,246,242],ink:[23,59,56],muted:[91,115,111],line:[208,225,220],white:[255,255,255]};
 const num=v=>{if(v===null||v===undefined||String(v).trim()==='')return null;const n=Number(String(v).replace(',','.'));return Number.isFinite(n)&&n>=0?n:null};
 const fmt=v=>v===null||v===undefined?'—':Number(v).toLocaleString('pt-PT',{maximumFractionDigits:2});
 const date=d=>/^\d{4}-\d{2}-\d{2}$/.test(d||'')?d.split('-').reverse().join('/'):String(d||'—');
