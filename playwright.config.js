@@ -3,7 +3,7 @@ module.exports=defineConfig({
  testDir:'./tests',timeout:30000,expect:{timeout:7000},
  retries:process.env.CI?1:0,workers:process.env.CI?2:undefined,
  reporter:process.env.CI?[['list'],['html',{open:'never'}]]:'list',
- use:{baseURL:'http://127.0.0.1:8765',trace:'retain-on-failure',screenshot:'only-on-failure'},
+ use:{storageState:{cookies:[],origins:[{origin:'http://127.0.0.1:8765',localStorage:[{name:'gymbody-analytics-consent',value:'required-v1'}]}]},baseURL:'http://127.0.0.1:8765',trace:'retain-on-failure',screenshot:'only-on-failure'},
  projects:[
  {name:'mobile-light',use:{...devices['iPhone 13'],browserName:'chromium',colorScheme:'light'}},
  {name:'mobile-dark',use:{...devices['iPhone 13'],browserName:'chromium',colorScheme:'dark'}},
