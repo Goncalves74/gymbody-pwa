@@ -2,9 +2,14 @@
 (function(){
  const endpoint='https://gymbody-counter.goncalves74.workers.dev';
  const key='gymbody-analytics-consent',idKey='gymbody-analytics-id';
- const send=(path,body)=>fetch(endpoint+path,{method:'POST',body,credentials:'omit',referrerPolicy:'no-referrer',cache:'no-store',keepalive:true}).catch(()=>{});
- send('/access');
- function record(){let id=localStorage.getItem(idKey);if(!id){id=crypto.randomUUID();localStorage.setItem(idKey,id)}send('/unique',id)}
+ const send=async(path,body)=>{const response=await fetch(endpoint+path,{method:'POST',body,credentials:'omit',referrerPolicy:'no-referrer',cache:'no-store',keepalive:true});if(!response.ok)throw Error('HTTP '+response.status)};
+ let busy=false,lastAccess=0;
+ async function record(){if(busy||document.visibilityState==='hidden')return;busy=true;try{if(localStorage.getItem(key)!=='required-v1')return;let id=localStorage.getItem(idKey);if(!id){id=crypto.randomUUID();localStorage.setItem(idKey,id)}
+ const now=Date.now();if(now-lastAccess>=300000){await send('/access');lastAccess=now}await send('/unique',id);
+ }catch(e){console.warn('GymBody: estatística pendente',e)}finally{busy=false}}
+ document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible')record()});
+ window.addEventListener('online',record);window.addEventListener('pageshow',record);
+ setInterval(record,300000);
  function setup(){
  const gate=document.createElement('dialog');gate.style.cssText='max-width:420px;width:calc(100% - 32px);padding:24px;border:1px solid #527b75;border-radius:16px;background:white;color:#173b38;font:16px system-ui;z-index:2147483647';
  gate.setAttribute('aria-labelledby','gymbody-gate-title');
