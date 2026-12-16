@@ -11,7 +11,7 @@ const formatDate=s=>/^\d{4}-\d{2}-\d{2}$/.test(s||'')?s.split('-').reverse().joi
 const dateWeek=(start,n)=>{if(!/^\d{4}-\d{2}-\d{2}$/.test(start||''))return '';const d=new Date(start+'T12:00:00');if(!Number.isFinite(+d))return '';d.setDate(d.getDate()+7*(n-1));const a=d.toLocaleDateString('pt-PT');d.setDate(d.getDate()+6);return a+' - '+d.toLocaleDateString('pt-PT')};
 function resolve(e){const cat=window.GymBodyExerciseCatalog?.catalog||[],same=x=>norm(x.nome)===norm(e.name)||norm(x.nomeAnterior)===norm(e.name);const local=(db.exercicios||[]).find(x=>x.id===e.exerciseId&&same(x))||(db.exercicios||[]).find(same);const base=cat.find(x=>local?.code&&local.code===x.code&&same(x))||cat.find(same);return {local,base,name:base?.nomeAnterior||e.name,group:local?.grupoBase||base?.grupoBase||local?.grupo||base?.grupo||e.group||'',photo:local?.foto||local?.repdbImage||base?.foto||base?.repdbImage||''}}
 function raster(src){return new Promise(resolve=>{if(!src)return resolve(null);const im=new Image();let ended=false;const finish=v=>{if(ended)return;ended=true;clearTimeout(timer);resolve(v)};const timer=setTimeout(()=>finish(null),2500);im.crossOrigin='anonymous';im.onerror=()=>finish(null);im.onload=()=>{try{const scale=Math.min(1,420/Math.max(im.naturalWidth,im.naturalHeight));const c=document.createElement('canvas');c.width=Math.max(1,Math.round(im.naturalWidth*scale));c.height=Math.max(1,Math.round(im.naturalHeight*scale));const ctx=c.getContext('2d');ctx.fillStyle='#fff';ctx.fillRect(0,0,c.width,c.height);ctx.drawImage(im,0,0,c.width,c.height);finish({data:c.toDataURL('image/jpeg',.84),w:c.width,h:c.height})}catch{finish(null)}};im.src=src})}
-async function art(e){const r=resolve(e);const src=r.photo;let im=null;if(typeof src==='string'&&(/^(data:image\/(?:jpeg|png|webp);base64,)/i.test(src)||/^https:\/\//i.test(src)))im=await raster(src);if(im)return {...r,im,label:'Fotografia da biblioteca'};if(r.base&&window.GymBodyExerciseCatalog?.diagram){const svg=window.GymBodyExerciseCatalog.diagram(r.base.grupoBase||r.base.grupo,r.base.nomeAnterior||r.base.nome).replace('<svg ','<svg xmlns="http://www.w3.org/2000/svg" width="200" height="235" ');im=await raster('data:image/svg+xml;charset=utf-8,'+encodeURIComponent(svg));if(im)return {...r,im,label:'Esquema ilustrativo'}}return {...r,im:null,label:'Sem imagem validada'}}
+
 function makePainter(doc,green){
  const ctx=document.createElement('canvas').getContext('2d');const measure=(s,size,bold=false)=>{ctx.font=(bold?'bold ':'')+size+'px Arial';return ctx.measureText(clean(s)).width/2.83465};
  const t=(s,x,y,size=10,bold=false,col=C.ink)=>{doc.setFont('helvetica',bold?'bold':'normal');doc.setFontSize(size);doc.setTextColor(...col);doc.text(clean(s),x,y)};
@@ -27,7 +27,7 @@ async function make(program,opt={}){
  const p=JSON.parse(JSON.stringify(program));if(!Array.isArray(p.weeks)||!p.weeks.length)throw Error('Programa sem semanas.');const client=(db.clientes||[]).find(c=>c.id===p.clientId);if(!client)throw Error('Cliente não encontrado.');
  const mode=opt.mode==='pt'?'pt':'client',weeks=p.weeks.filter(w=>!opt.week||Number(w.week)===Number(opt.week)).map(w=>({...w,sessions:w.sessions.filter(s=>!opt.session||Number(s.day)===Number(opt.session))}));if(!weeks.length||weeks.some(w=>!w.sessions.length))throw Error('Seleção sem sessões.');
  const rows=weeks.flatMap(w=>w.sessions.flatMap(s=>s.exercises)),keys=new Map(),key=e=>norm(e.name)+'|'+String(e.exerciseId||'');for(const e of rows)keys.set(key(e),e);
- const assets=new Map();if(mode==='client'){const pending=[...keys.entries()];for(let i=0;i<pending.length;i+=8)await Promise.all(pending.slice(i,i+8).map(async([k,e])=>assets.set(k,await art(e))))}else for(const [k,e] of keys)assets.set(k,resolve(e));
+ const assets=new Map();const lookup=await window.GymBodyExerciseImages.requireAll([...keys.values()]);for(const [k,e] of keys)assets.set(k,{...resolve(e),im:lookup(e),label:'Ilustração do exercício'});
  const logo=await raster(db.config?.logo),doc=new window.GymBodyPDF(),{t,fill,stroke,rule,fit,wrap,image,green}=makePainter(doc,accent());
  const brand=db.config?.ginasio||'GymBody',pt=db.config?.pt||'Personal Trainer',scope=opt.week?'Semana '+opt.week+(opt.session?' | Sessão '+opt.session:''):'Programa completo';
  let page=0,y=0;
@@ -43,24 +43,19 @@ async function make(program,opt={}){
  const phases=[['Adaptação','Semanas 1-4'],['Desenvolvimento','Semanas 5-8'],['Consolidação','Semanas 9-12']];
  for(let i=0;i<3;i++){const x=12+i*63;fill(x,y,60,19,C.pale);fit(phases[i][0],x+3,y+7,54,10,true);fit(phases[i][1],x+3,y+14,54,9,false,C.muted)}y+=25;
  for(const w of p.weeks){if(y+10>276)next('MAPA DAS 12 SEMANAS','Continuação');fill(12,y,186,8,w.week%2?C.pale:C.white);fit('Semana '+w.week,15,y+5.6,29,9,true);fit(w.phase,47,y+5.6,93,9);fit(w.sessions.length+' sessões',151,y+5.6,44,9,false,C.muted);y+=9}
- y+=5;heading('Como interpretar o treino');para('RIR = repetições em reserva. Pausa = tempo entre séries, em segundos. Aumenta a carga apenas com técnica adequada e de acordo com o PT.');para('Reserva tempo para aquecimento e retorno à calma. Se existir dor, mal-estar ou fadiga fora do habitual, interrompe e informa o PT.');if(mode==='client')para('As imagens de catálogo são esquemas ilustrativos quando não existe uma fotografia. Não substituem a demonstração técnica do PT.');if(mode==='pt'&&p.notes){heading('Observações internas do PT');para(p.notes)}
+ y+=5;heading('Como interpretar o treino');para('RIR = repetições em reserva. Pausa = tempo entre séries, em segundos. Aumenta a carga apenas com técnica adequada e de acordo com o PT.');para('Reserva tempo para aquecimento e retorno à calma. Se existir dor, mal-estar ou fadiga fora do habitual, interrompe e informa o PT.');para('As imagens identificam os exercícios da biblioteca. Não substituem a demonstração técnica do PT.');if(mode==='pt'&&p.notes){heading('Observações internas do PT');para(p.notes)}
  for(const w of weeks){
  const label='SEMANA '+w.week+' | '+w.phase,date=dateWeek(p.startDate,w.week);
- if(mode==='client'){
  for(const s of w.sessions){const sub='Sessão '+s.day+' | '+p.duration+' min'+(date?' | '+date:'');next(label,sub);heading('Guia da sessão '+s.day);
  for(let i=0;i<s.exercises.length;i++){const e=s.exercises[i],a=assets.get(key(e))||resolve(e);const names=wrap((i+1)+'. '+(a.name||e.name),119,12,true);const noteLines=wrap(e.notes||'',119,9);const n=Math.min(4,noteLines.length);const nameLines=Math.min(3,names.length);const h=Math.max(39,12+nameLines*5+13+n*4.5);
  if(y+h>277){next(label,sub+' | Continuação');heading('Guia da sessão '+s.day)}
- fill(12,y,186,h,C.pale);stroke(12,y,186,h);fill(15,y+3,47,h-6,C.white);if(a.im)image(a.im,16,y+4,45,h-13);fit(a.label||'Sem imagem validada',16,y+h-5,45,7,false,C.muted);
+ fill(12,y,186,h,C.pale);stroke(12,y,186,h);fill(15,y+3,47,h-6,C.white);image(a.im,16,y+4,45,h-9);
  names.slice(0,3).forEach((v,j)=>t(v,66,y+6+j*5,12,true));let yy=y+9+nameLines*5;
  fit('Séries: '+value(e.sets)+' | Repetições: '+value(e.reps),66,yy,128,10,true,green);yy+=6;fit('Pausa: '+value(e.rest)+' s | RIR: '+value(e.rir)+' | Carga: '+value(e.load),66,yy,128,9);yy+=5;
  noteLines.slice(0,n).forEach((v,j)=>t(v,66,yy+j*4.5,9,false,C.muted));y+=h+4;
  if(names.length>3||noteLines.length>4){heading('Complemento do exercício '+(i+1));if(names.length>3)para(a.name||e.name);if(noteLines.length>4)para(e.notes)}
  }
  if(y+10<277)para('Confirma com o PT a carga, a execução e eventuais adaptações desta sessão.',9)
- }
- }else{
- next(label,date||scope);
- for(const s of w.sessions){if(y+25>277)next(label,'Continuação');heading('Sessão '+s.day+' | '+p.duration+' min');const drawHead=()=>{fill(12,y,186,8,C.dark);[['Exercício',14],['Sér.',100],['Reps',117],['Pausa',141],['RIR',161],['Carga',177]].forEach(([v,x])=>t(v,x,y+5.6,8,true,C.white));y+=8};drawHead();for(const e of s.exercises){const a=assets.get(key(e)),lines=wrap(a?.name||e.name,82,9),h=Math.max(9,lines.length*4.4+3);if(y+h>277){next(label,'Sessão '+s.day+' | Continuação');drawHead()}fill(12,y,186,h,C.pale);lines.forEach((v,i)=>t(v,14,y+5+i*4.4,9));[[e.sets,100,15],[e.reps,117,22],[e.rest,141,18],[e.rir,161,13],[e.load,177,20]].forEach(([v,x,w])=>fit(v===''?' - ':value(v),x,y+5,w,8));y+=h+1;if(e.notes)para('Nota: '+e.notes,8)}y+=4}
  }
  }
  next('ACOMPANHAMENTO','Orientações e revisão do programa');heading('Próximos passos');para('Regista as sessões concluídas e comunica ao PT quaisquer alterações de esforço, desconforto ou disponibilidade. A evolução deve ser revista no final de cada fase.');para('Este programa é uma proposta individual de treino. Qualquer ajuste de carga ou execução deve ser validado pelo profissional responsável.');heading('Personal Trainer');para(pt+' | '+brand);if(db.config?.contacto)para(String(db.config.contacto));footer();

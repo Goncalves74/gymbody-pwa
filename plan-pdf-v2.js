@@ -25,42 +25,8 @@ async function logoData(){
  return canvas.toDataURL('image/jpeg',.83);
 }
 async function buildPlan(p,plannedDate){
- if(!window.GymBodyPDF)throw Error('O módulo PDF não está disponível. Atualiza a aplicação.');
- const doc=new window.GymBodyPDF(),primary=pdfColor(db.config?.cor);
- const dated=(db.planosDatados||[]).filter(x=>x.clienteId===p.client.id&&x.data===plannedDate).sort((a,b)=>b.exercicios.length-a.exercicios.length)[0];
- let y=18,page=1;
- const line=(t,x=20,size=10,bold=false)=>{doc.setFont('helvetica',bold?'bold':'normal');doc.setFontSize(size);doc.setTextColor(35,59,57);doc.text(ascii(t),x,y)};
- const newPage=()=>{doc.addPage();page++;y=21;doc.setFillColor(...primary);doc.rect(17,12,176,2,'F')};
- const need=(height)=>{if(y+height>273)newPage()};
- doc.setFillColor(...primary);doc.rect(0,0,210,10,'F');
- const logo=await logoData().catch(()=>null);
- if(logo){doc.addImage(logo,'JPEG',20,15,170,44);y=68}
- else {y=28;line(db.config?.ginasio||'GYMBODY',20,19,true);y=43}
- doc.setDrawColor(...primary);doc.setLineWidth(.65);doc.line(20,y,190,y);y+=12;
- line('PLANO INDIVIDUAL DE TREINO',20,17,true);y+=12;
- line('Ginasio: '+(db.config?.ginasio||'GymBody'));y+=7;
- line('Personal Trainer: '+(db.config?.pt||'Nao configurado'));y+=7;
- line('Cliente: '+p.client.nome);y+=7;
- line('Numero de cliente: '+(p.client.numero||'—'));y+=7;
- line('Treino: '+p.group,20,11,true);y+=7;
- if(dated){line('Nome da sessao: '+dated.nome,20,10,true);y+=7;if(dated.tipo){line('Tipo de treino: '+dated.tipo,20,10,true);y+=7}}
- line('Data prevista: '+formatDate(plannedDate),20,11,true);y+=7;
- line('Emitido em: '+new Date().toLocaleDateString('pt-PT'));y+=13;
- const headings=()=>{doc.setFillColor(231,244,240);doc.rect(20,y-6,170,10,'F');line('EXERCICIO',23,8,true);line('SER.',119,8,true);line('REP.',137,8,true);line('CARGA',159,8,true);y+=11};
- headings();
- p.items.forEach((item,i)=>{
-  const name=get('exercicios',item.exercicioId)?.nome||'Exercicio removido';
-  const words=ascii((i+1)+'. '+name).split(/\s+/);const rows=[];let str='';
-  for(const word of words){if((str+' '+word).length>42){rows.push(str);str=word}else str+=(str?' ':'')+word}if(str)rows.push(str);
-  const height=Math.max(11,rows.length*5+5);need(height+8);
-  if(y<33)headings();
-  rows.forEach((row,j)=>{line(row,23,8);if(j===0){line(item.series,121,8);line(item.reps,139,8);line(fmt(item.carga)+' kg',160,8)}y+=5});
-  doc.setDrawColor(223,233,230);doc.line(20,y+2,190,y+2);y+=7;
- });
- need(23);y+=7;line('Notas do PT:',20,9,true);y+=8;doc.setDrawColor(210,222,218);doc.line(20,y,190,y);
- for(let i=0;i<doc.pages.length;i++){doc.setFontSize(8);doc.setTextColor(100,118,113);doc.text(ascii('GymBody · '+(db.config?.pt||'Personal Trainer')),20,286);break}
- const filename='Plano_Treino_'+clean(p.client.nome)+'_'+(plannedDate||'sem_data')+'.pdf';
- return {blob:doc.output('blob'),filename};
+ if(!window.GymBodyIllustratedPDF)throw Error('Atualiza a aplicação para criar o plano ilustrado.');
+ return window.GymBodyIllustratedPDF.build(p.client,p.group+' | '+formatDate(plannedDate),p.items.map(item=>({...item,ex:get('exercicios',item.exercicioId)||{exercicioId:item.exercicioId,nome:'Exercício removido'}})));
 }
 async function deliver(blob,filename,share){
  const file=new File([blob],filename,{type:'application/pdf'});
