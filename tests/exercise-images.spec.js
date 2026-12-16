@@ -7,7 +7,7 @@ test('existing catalog images are resolved across exercise aliases and training 
  const result=await page.evaluate(async()=>{const api=window.GymBodyExerciseImages,ex=db.exercicios.slice(0,4);const lookup=await api.requireAll(ex);const alias=await api.resolve({name:'Curl de bíceps com barra'});const rows=ex.map(e=>({ex:e,series:2,reps:10,carga:0,descanso:60}));const proposal=await window.GymBodyIllustratedPDF.build(db.clientes[0],'Proposta',rows);const dated=await window.GymBodyDatedPDF.makePdf({clienteId:'p',data:'2027-01-04',nome:'Treino',exercicios:ex.map(e=>({exercicioId:e.id,series:2,reps:10,carga:0,descanso:60}))});const check=async f=>{const s=new TextDecoder('windows-1252').decode(await f.blob.arrayBuffer());return {pdf:s.startsWith('%PDF'),image:s.includes('/Subtype /Image'),placeholder:/Sem fotografia|Sem imagem validada/.test(s)}};return {all:ex.every(e=>lookup(e).w>0),alias:!!alias,proposal:await check(proposal),dated:await check(dated)}});
  expect(result).toEqual({all:true,alias:true,proposal:{pdf:true,image:true,placeholder:false},dated:{pdf:true,image:true,placeholder:false}});
  expect(requested.some(u=>u.includes('/barbell-curl/'))).toBe(true);
- expect(requested.some(u=>u.includes('/seated-machine-row/'))).toBe(true);
+ expect(requested.some(u=>u.includes('/machine-row/'))).toBe(true);
 });
 test('unknown exercises cannot silently export a blank image or borrow another exercise image',async({page})=>{
  await page.route('https://exercise-dataset.com/**',r=>r.fulfill({status:200,contentType:'application/json',headers:{'Access-Control-Allow-Origin':'*'},body:'{"exercises":[]}'}));
