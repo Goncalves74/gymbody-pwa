@@ -83,6 +83,6 @@ function sessions(){
   const date=document.querySelector('#sessionDate');if(date)date.value=p.data;
  },true);
 }
-window.GymBodyDatedPDF={deliver};
+window.GymBodyDatedPDF={deliver,makePdf:pdf};
 // PDF sharing is invoked directly from each dated plan card.
 })();
