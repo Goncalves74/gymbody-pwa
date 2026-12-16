@@ -18,6 +18,8 @@ jobs:
       - uses: actions/setup-python@v5
         with:
           python-version: '3.12'
+      - name: Validar catálogo e construir biblioteca real (fora do servidor de testes)
+        run: python3 image-library/build.py --output /tmp/gymbody-image-library
       - run: npm install --no-audit --no-fund
       - run: npx playwright install --with-deps chromium
       - run: npm run test:e2e
