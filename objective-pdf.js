@@ -46,7 +46,6 @@ async function make(program,opt={}){
  y+=5;heading('Como interpretar o treino');para('RIR = repetições em reserva. Pausa = tempo entre séries, em segundos. Aumenta a carga apenas com técnica adequada e de acordo com o PT.');para('Reserva tempo para aquecimento e retorno à calma. Se existir dor, mal-estar ou fadiga fora do habitual, interrompe e informa o PT.');para('As imagens identificam os exercícios da biblioteca. Não substituem a demonstração técnica do PT.');if(mode==='pt'&&p.notes){heading('Observações internas do PT');para(p.notes)}
  for(const w of weeks){
  const label='SEMANA '+w.week+' | '+w.phase,date=dateWeek(p.startDate,w.week);
- if(true){
  for(const s of w.sessions){const sub='Sessão '+s.day+' | '+p.duration+' min'+(date?' | '+date:'');next(label,sub);heading('Guia da sessão '+s.day);
  for(let i=0;i<s.exercises.length;i++){const e=s.exercises[i],a=assets.get(key(e))||resolve(e);const names=wrap((i+1)+'. '+(a.name||e.name),119,12,true);const noteLines=wrap(e.notes||'',119,9);const n=Math.min(4,noteLines.length);const nameLines=Math.min(3,names.length);const h=Math.max(39,12+nameLines*5+13+n*4.5);
  if(y+h>277){next(label,sub+' | Continuação');heading('Guia da sessão '+s.day)}
@@ -57,10 +56,6 @@ async function make(program,opt={}){
  if(names.length>3||noteLines.length>4){heading('Complemento do exercício '+(i+1));if(names.length>3)para(a.name||e.name);if(noteLines.length>4)para(e.notes)}
  }
  if(y+10<277)para('Confirma com o PT a carga, a execução e eventuais adaptações desta sessão.',9)
- }
- }else{
- next(label,date||scope);
- for(const s of w.sessions){if(y+25>277)next(label,'Continuação');heading('Sessão '+s.day+' | '+p.duration+' min');const drawHead=()=>{fill(12,y,186,8,C.dark);[['Exercício',14],['Sér.',100],['Reps',117],['Pausa',141],['RIR',161],['Carga',177]].forEach(([v,x])=>t(v,x,y+5.6,8,true,C.white));y+=8};drawHead();for(const e of s.exercises){const a=assets.get(key(e)),lines=wrap(a?.name||e.name,82,9),h=Math.max(9,lines.length*4.4+3);if(y+h>277){next(label,'Sessão '+s.day+' | Continuação');drawHead()}fill(12,y,186,h,C.pale);lines.forEach((v,i)=>t(v,14,y+5+i*4.4,9));[[e.sets,100,15],[e.reps,117,22],[e.rest,141,18],[e.rir,161,13],[e.load,177,20]].forEach(([v,x,w])=>fit(v===''?' - ':value(v),x,y+5,w,8));y+=h+1;if(e.notes)para('Nota: '+e.notes,8)}y+=4}
  }
  }
  next('ACOMPANHAMENTO','Orientações e revisão do programa');heading('Próximos passos');para('Regista as sessões concluídas e comunica ao PT quaisquer alterações de esforço, desconforto ou disponibilidade. A evolução deve ser revista no final de cada fase.');para('Este programa é uma proposta individual de treino. Qualquer ajuste de carga ou execução deve ser validado pelo profissional responsável.');heading('Personal Trainer');para(pt+' | '+brand);if(db.config?.contacto)para(String(db.config.contacto));footer();
