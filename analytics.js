@@ -22,7 +22,7 @@
  function open(){if(!gate.open)gate.showModal()}
  yes.onclick=()=>{try{localStorage.setItem(key,'required-v1');record();gate.close()}catch(e){status.textContent='Não foi possível guardar a escolha neste navegador.'}};
  no.onclick=()=>{try{localStorage.setItem(key,'no');localStorage.removeItem(idKey)}catch(_){}status.textContent='Acesso não autorizado. Podes fechar esta página ou aceitar as condições.'};
- const privacy=document.createElement('button');privacy.type='button';privacy.textContent='Privacidade e condições de acesso';privacy.onclick=open;document.body.append(privacy);
+ const privacy=document.createElement('button');privacy.type='button';privacy.textContent='Privacidade e condições de acesso';privacy.onclick=open;const footer=document.querySelector('footer');privacy.style.cssText='display:block;margin:16px auto;max-width:95%;white-space:normal';if(footer){footer.append(privacy);footer.style.paddingBottom='calc(110px + env(safe-area-inset-bottom, 0px))'}else document.body.append(privacy);
  try{if(localStorage.getItem(key)==='required-v1'){record()}else open()}catch(_){open()}
  }
  if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',setup);else setup();
