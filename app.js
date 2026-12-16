@@ -64,6 +64,7 @@ document.getElementById('import')?.addEventListener('change',async e=>{
   let candidate={...defaults(),...raw.data,avaliacoes:Array.isArray(raw.data.avaliacoes)?raw.data.avaliacoes:[],config:{...defaults().config,...raw.data.config}};
   if(window.GymBodyProjectChallenges)candidate=window.GymBodyProjectChallenges(candidate);
   window.GymBodyValidateNotes?.(candidate);
+  window.GymBodyIntegrity?.validateImport(candidate);
   db=candidate;blocked=false;
   if(!save()){db=old;blocked=wasBlocked;throw Error('Não foi possível guardar. Os dados anteriores foram mantidos.');}
   window.GymBodyResetNoteDrafts?.();window.GymBodyResetNoteSession?.();alert('Cópia importada com sucesso.');render();
