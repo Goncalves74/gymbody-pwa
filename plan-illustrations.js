@@ -17,8 +17,7 @@ function enhance(){
  const draw=()=>{
   const x=db.exercicios.find(e=>e.id===exercise.value);
   if(!x){info.innerHTML='<p class="muted">Escolhe um exercício da biblioteca para ver a imagem.</p>';return}
-  const image=window.GymBodyExerciseImages?.src(x)||x.foto||x.repdbImage;
-  info.innerHTML='<strong>'+h(x.nome)+'</strong>'+(image?'<div style="margin-top:10px"><img src="'+h(image)+'" alt="Imagem do exercício" style="max-width:180px;max-height:150px;object-fit:contain;border-radius:9px"></div>':'<p class="muted">A carregar imagem do exercício…</p>');
+  info.innerHTML='<strong>'+h(x.nome)+'</strong>'+(window.GymBodyExerciseImages?.thumbnail(x)||'');window.GymBodyExerciseImages?.hydrate(info);
  };
  exercise.addEventListener('change',draw);draw();
  const list=document.createElement('section');list.id='planIllustratedList';list.innerHTML='<h2>Exercícios do plano</h2><div id="planIllustratedItems"></div>';
@@ -27,9 +26,9 @@ function enhance(){
   const target=list.querySelector('#planIllustratedItems');
   const rows=db.planos.filter(x=>!client.value||x.clienteId===client.value);
   target.innerHTML=rows.map(x=>{
-   const ex=db.exercicios.find(z=>z.id===x.exercicioId),img=window.GymBodyExerciseImages?.src(ex)||ex?.foto||ex?.repdbImage;
-   return '<div class="item" style="display:flex;gap:12px;align-items:center">'+(img?'<img src="'+h(img)+'" alt="" style="width:74px;height:74px;object-fit:contain;border-radius:8px">':'')+'<div><strong>'+h(ex?.nome||'Exercício')+'</strong><p>'+h(x.sessao)+' · '+h(x.series)+' séries × '+h(x.reps)+' · '+h(String(x.carga).replace('.',','))+' kg</p></div></div>';
-  }).join('')||'<p class="muted">Ainda não há exercícios neste plano.</p>';
+   const ex=db.exercicios.find(z=>z.id===x.exercicioId);
+   return '<div class="item" style="display:flex;gap:12px;align-items:center">'+(window.GymBodyExerciseImages?.thumbnail(ex)||'')+'<div><strong>'+h(ex?.nome||'Exercício')+'</strong><p>'+h(x.sessao)+' · '+h(x.series)+' séries × '+h(x.reps)+' · '+h(String(x.carga).replace('.',','))+' kg</p></div></div>';
+  }) .join('')||'<p class="muted">Ainda não há exercícios neste plano.</p>';window.GymBodyExerciseImages?.hydrate(target);
  };
  client.addEventListener('change',update);update();
  const go=document.createElement('button');go.type='button';go.className='secondary';go.textContent='Escolher exercício com imagens';go.addEventListener('click',()=>{view='exercicios';render();window.scrollTo(0,0)});
