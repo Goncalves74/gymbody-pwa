@@ -14,7 +14,7 @@ function mirror(path){const a=manifest?.assets?.[path];return a?new URL(a.file,l
 function mirrorFor(src){if(typeof src!=='string'||!src.startsWith(base))return '';return mirror(src.slice(base.length))}
 const norm=s=>String(s||'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase().replace(/[^a-z0-9]+/g,' ').trim();
 const canonical=s=>{const k=norm(s);return aliases[k]||k};
-function keys(e){const name=norm(e?.nome||e?.name),out=new Set([name]);for(const pair of Object.values(codes))if(pair.includes(name))pair.forEach(x=>out.add(x));if(e?.code&&codes[e.code]?.includes(name))codes[e.code].forEach(x=>out.add(x));return [...out].filter(Boolean).map(canonical)}
+function keys(e){const name=norm(e?.nome||e?.name),out=new Set([name]);const pair=e?.code&&codes[e.code];if(pair?.includes(name)&&index[canonical(pair[0])])return [canonical(pair[0])];if(name==='dumbbell step up')return [name];for(const pair of Object.values(codes))if(pair.includes(name))pair.forEach(x=>out.add(x));return [...new Set([...out].filter(Boolean).map(canonical))]}
 function match(a,b){const k=keys(a);return keys(b).some(x=>k.includes(x))}
 const safe=s=>typeof s==='string'&&(/^(data:image\/(?:png|jpeg|webp);base64,)/i.test(s)||/^https:\/\//i.test(s)||s.startsWith(new URL('image-library/assets/',document.baseURI).href));
 function local(e){const rows=Array.isArray(db.exercicios)?db.exercicios:[],name=e?.nome||e?.name;const id=e?.exerciseId||e?.exercicioId||e?.id;const exact=rows.find(x=>x.id===id&&(!name||match(x,e)));if(exact)return exact;if(e?.personalizado)return e;const matches=rows.filter(x=>match(x,e));return matches.length===1?matches[0]:e}
