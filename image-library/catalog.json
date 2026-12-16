@@ -4,7 +4,7 @@
     "repository": "hitmanrepo/open-exercise-illustrations",
     "revision": "2786aefa4b36a08faeca8114e0d1eb0af3ef6732",
     "license": "CC0-1.0",
-    "review": "existing GymBody references only; source illustrations AI-generated, clinical/technical review not guaranteed"
+    "review": "Existing GymBody image references plus exact exercise/equipment mappings to the same pinned source. Source illustrations are AI-generated; technical review not independently established."
   },
   "index": {
     "ab wheel rollout": [
@@ -1486,6 +1486,15 @@
     "zottman curl": [
       "images/zottman-curl/start.webp",
       "images/zottman-curl/end.webp"
+    ],
+    "plank": [
+      "images/plank/hold.webp"
+    ],
+    "side plank": [
+      "images/side-plank/hold.webp"
+    ],
+    "stationary bike": [
+      "images/stationary-bike/hold.webp"
     ]
   },
   "aliases": {
@@ -1503,7 +1512,16 @@
     "lying leg raise": "leg raise",
     "lateral band walk": "band lateral walk",
     "elliptical trainer": "elliptical",
-    "barbell hip thrust": "hip thrust"
+    "barbell hip thrust": "hip thrust",
+    "pec deck fly": "pec deck",
+    "one arm dumbbell row": "dumbbell row",
+    "lying leg curl": "leg curl",
+    "standing calf raise": "calf raises",
+    "overhead barbell press": "overhead press",
+    "seated dumbbell shoulder press": "dumbbell shoulder press",
+    "overhead dumbbell triceps extension": "overhead triceps extension",
+    "front plank": "plank",
+    "seated hip abduction": "hip abduction"
   },
   "codes": {
     "CHE01": [
