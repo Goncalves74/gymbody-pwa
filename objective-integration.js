@@ -7,13 +7,13 @@ const validDate=s=>/^\d{4}-\d{2}-\d{2}$/.test(s||'')&&Number.isFinite(+new Date(
 const min=t=>Number(t.slice(0,2))*60+Number(t.slice(3));
 const linked=(p,w,s)=>(db.planosDatados||[]).find(x=>x.objectiveProgramId===p.id&&Number(x.objectiveWeek)===Number(w.week)&&Number(x.objectiveDay)===Number(s.day));
 const actual=plan=>(db.sessoes||[]).filter(s=>s.planoId===plan?.id&&s.clienteId===plan.clienteId);
-function progress(p){let total=0,planned=0,completed=0,partial=0;for(const w of p.weeks||[])for(const s of w.sessions||[]){total++;const plan=linked(p,w,s);if(!plan)continue;planned++;const a=actual(plan);if(a.length){const target=plan.exercicios.reduce((n,e)=>n+Number(e.series||0),0),done=a.at(-1).exercicios.reduce((n,e)=>n+e.series.filter(z=>z.done).length,0);if(done>=target&&target>0)completed++;else partial++}}return {total,planned,completed,partial}}
+function progress(p){let total=0,planned=0,completed=0,partial=0;for(const w of p.weeks||[])for(const s of w.sessions||[]){total++;const plan=linked(p,w,s);if(!plan)continue;planned++;const a=actual(plan);if(a.length){const performed=a.at(-1).exercicios||[];const complete=plan.exercicios.length>0&&plan.exercicios.every(e=>performed.filter(x=>x.exercicioId===e.exercicioId).reduce((n,x)=>n+(x.series||[]).filter(z=>z.done).length,0)>=Number(e.series||0));if(complete)completed++;else partial++}}return {total,planned,completed,partial}}
 function schedule(p,{start,offsets,hour='',duration=Number(p.duration)}){
  if(p.status!=='ativo')throw Error('Ativa e guarda o programa após revisão pelo PT.');
  const saved=(db.objectivePrograms||[]).find(x=>x.id===p.id);if(!saved||JSON.stringify(saved)!==JSON.stringify(p))throw Error('Guarda primeiro as alterações do programa.');
  if(!validDate(start)||!Array.isArray(offsets)||offsets.length!==Number(p.days)||new Set(offsets).size!==offsets.length||offsets.some(n=>!Number.isInteger(n)||n<0||n>6))throw Error('Confirma a data de início e os dias de treino.');
  if(!Number.isInteger(duration)||duration<15||duration>180||hour&&(!/^([01]\d|2[0-3]):[0-5]\d$/.test(hour)||min(hour)+duration>1440))throw Error('Horário ou duração inválidos.');
- if(!get('clientes',p.clientId))throw Error('Cliente não encontrado.');
+ if(!get('clientes',p.clientId))throw Error('Cliente não encontrado.');if(p.startDate!==start)throw Error('Define e guarda esta data de início no programa antes de calendarizar.');
  const exercises=(db.exercicios||[]).slice(),plans=(db.planosDatados||[]).slice(),bookings=(db.marcacoes||[]).slice(),newPlans=[],newBookings=[];
  const catalog=window.GymBodyExerciseCatalog?.catalog||[];
  function resolve(e){const same=x=>norm(x.nome)===norm(e.name)||norm(x.nomeAnterior)===norm(e.name);let ex=exercises.find(x=>x.id===e.exerciseId&&same(x))||exercises.find(same);if(ex)return ex;const c=catalog.find(same);if(!c)throw Error('Exercício não encontrado na biblioteca: '+e.name+'. Adiciona-o ou corrige o nome.');ex={id:id(),nome:c.nome,grupo:c.grupo,grupoBase:c.grupoBase,code:c.code,medicao:'reps'};exercises.push(ex);return ex}
