@@ -7,4 +7,14 @@ test('featured objective program opens from grouped home and saves twelve weeks'
  await expect(page.locator('.home-group .section-heading')).toHaveText(['Gestão diária','Planeamento de treinos','Administração']);
  await page.locator('.home-highlight').click();
  await expect(page.locator('#objective-form')).toBeVisible();
+ await page.locator('#objective-form [name=clientId]').selectOption('p');
+ await page.locator('#objective-form [name=days]').selectOption('2');
+ await page.locator('#objective-form button[type=submit]').click();
+ await expect(page.locator('#objective-result details')).toHaveCount(12);
+ await expect(page.locator('#objective-result [data-done]')).toHaveCount(24);
+ page.once('dialog',d=>d.accept());
+ await page.locator('#objective-save').click();
+ const saved=await page.evaluate(()=>JSON.parse(localStorage.getItem('gymbody-data-v1')).objectivePrograms);
+ expect(saved).toHaveLength(1);expect(saved[0].weeks).toHaveLength(12);expect(saved[0].clientId).toBe('p');
+ await page.reload();await page.locator('.home-highlight').click();await expect(page.locator('[data-program-open]')).toHaveCount(1);await page.locator('[data-program-open]').click();await expect(page.locator('#objective-result details')).toHaveCount(12);
 });
