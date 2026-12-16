@@ -37,3 +37,6 @@ html[data-gym-theme="light"] .exercise-detail :is(ol,ul){color:var(--gym-text)!i
 html[data-gym-theme] :is(input,textarea)::placeholder{opacity:1;color:var(--gym-subtext)}
 html[data-gym-theme] :is(input,select,textarea,button):focus-visible{outline:2px solid #28a89a;outline-offset:2px}
 @media print{html[data-gym-theme] .exercise-detail,html[data-gym-theme] .custom-exercise-form{background:white!important;color:#173e39!important}html[data-gym-theme] .exercise-detail :is(h1,h2,h3,p,li,span,strong){color:#173e39!important}}
+
+/* Match the root canvas to the selected theme, including iOS overscroll/status bar. */
+html[data-gym-theme="dark"]{background:#10181b!important}html[data-gym-theme="light"]{background:#f2f7f7!important}html,body{overscroll-behavior-y:none}body.gym-home main{padding-top:0}body.gym-home .hero{margin-top:0} @media(max-width:719px){body.gym-home #app{padding-top:env(safe-area-inset-top,0px)}}
