@@ -25,7 +25,7 @@ async function pdf(plan){
  const txt=(v,x,y,size=9,bold=false,color=ink)=>{doc.setFont('helvetica',bold?'bold':'normal');doc.setFontSize(size);doc.setTextColor(...color);doc.text(ascii(v),x,y)};
  const right=(v,rightX,y,size=9,bold=false,color=ink)=>{const t=ascii(v);txt(t,rightX-width(t,size),y,size,bold,color)};
  const setRows=row=>Array.from({length:Math.max(1,Math.min(20,Number(row.series)||1))},(_,i)=>row.seriesDetalhe?.[i]||{reps:row.reps,carga:row.carga});
- const exercises=rows.map(row=>get('exercicios',row.exercicioId)||{exercicioId:row.exercicioId,nome:'Exercício removido'});const lookup=await window.GymBodyExerciseImages.requireAll(exercises);const prepared=rows.map((row,i)=>{const ex=exercises[i],image=lookup(ex);window.GymBodyImageDimensions.set(image.data,{width:image.w,height:image.h});return {row,i,name:ex.nome,image,sets:setRows(row)}});
+ const exercises=rows.map(row=>get('exercicios',row.exercicioId)||{exercicioId:row.exercicioId,nome:'Exercício removido'});const lookup=await window.GymBodyExerciseImages.requireAll(exercises);const prepared=rows.map((row,i)=>{const ex=exercises[i],image=lookup(ex);if(image)window.GymBodyImageDimensions.set(image.data,{width:image.w,height:image.h});return {row,i,name:ex.nome,image,sets:setRows(row)}});
  const logo=await imageJPEG(db.config?.logo);
  const header=()=>{
  doc.setFillColor(25,34,38);doc.rect(0,0,210,29,'F');
@@ -52,7 +52,6 @@ async function pdf(plan){
  doc.setFillColor(...pale);doc.rect(12,y,186,10,'F');
  txt(fit((i+1)+'. '+name,180,11),15,y+7,11,true);
  if(image){const scale=Math.min(46/image.w,25/image.h);doc.addImage(image.data,'JPEG',15+(46-image.w*scale)/2,y+11,image.w*scale,image.h*scale)}
- else throw Error('Imagem indisponível: '+name);
  txt('Descanso: '+(row.descanso||0)+' s',65,y+15,9,true);
  sets.forEach((set,j)=>txt((j+1)+'. série | '+(timed?(set.tempo??row.tempo??45)+' s':(set.reps??row.reps??10)+' rep.')+' | '+(set.carga??0)+' kg'+(set.tipo?' | '+set.tipo:''),65,y+21+j*5,9));
  noteLines.forEach((n,j)=>txt(fit(n,130,8),65,y+21+sets.length*5+j*5,8));
