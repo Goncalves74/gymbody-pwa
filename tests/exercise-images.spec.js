@@ -9,9 +9,9 @@ test('existing catalog images are resolved across exercise aliases and training 
  expect(requested.some(u=>u.includes('/barbell-curl/'))).toBe(true);
  expect(requested.some(u=>u.includes('/machine-row/'))).toBe(true);
 });
-test('unknown exercises cannot silently export a blank image or borrow another exercise image',async({page})=>{
+test('unknown exercises export with blank image areas and do not borrow another exercise image',async({page})=>{
  await page.route('https://exercise-dataset.com/**',r=>r.fulfill({status:200,contentType:'application/json',headers:{'Access-Control-Allow-Origin':'*'},body:'{"exercises":[]}'}));
  await page.goto('/');
- const r=await page.evaluate(async()=>{const api=window.GymBodyExerciseImages;let rejected=false;try{await api.requireAll([{nome:'Movimento sem correspondência 999'}])}catch(e){rejected=e.message.includes('O PDF não foi criado')}return {rejected,source:api.src({nome:'Movimento sem correspondência 999'})}});
- expect(r).toEqual({rejected:true,source:''});
+ const r=await page.evaluate(async()=>{const api=window.GymBodyExerciseImages,ex={id:'missing-test',nome:'Movimento sem correspondência 999',personalizado:true};db.exercicios.push(ex);const client={id:'missing-client',nome:'Atleta'};db.clientes.push(client);const lookup=await api.requireAll([ex]);const proposal=await window.GymBodyIllustratedPDF.build(client,'Proposta',[{ex,series:2,reps:10}]);const dated=await window.GymBodyDatedPDF.makePdf({clienteId:client.id,data:'2027-01-04',nome:'Treino',exercicios:[{exercicioId:ex.id,series:2,reps:10}]});return {blank:lookup(ex)===null,source:api.src(ex),proposal:proposal.blob.type,dated:dated.blob.type}});
+ expect(r).toEqual({blank:true,source:'',proposal:'application/pdf',dated:'application/pdf'});
 });
