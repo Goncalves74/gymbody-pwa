@@ -11,11 +11,15 @@ test('program followup uses due sessions only, reports evaluation changes and de
  const r=await page.evaluate(async()=>{const p=db.objectivePrograms[0],q=window.GymBodyFollowup.calculate(p,'2025-01-07'),bad=JSON.parse(JSON.stringify(db));bad.planosDatados[0].objectiveProgramId='missing';let rejected=false;try{window.GymBodyIntegrity.validateImport(bad)}catch{rejected=true}const pdf=await window.GymBodyFollowup.pdf(p);return {due:q.due,complete:q.complete,adherence:q.adherence,change:q.measures[0].change,rejected,pdfType:pdf.blob.type,issues:window.GymBodyIntegrity.audit(db).length}});
  expect(r).toMatchObject({due:1,complete:1,adherence:100,change:-1,rejected:true,pdfType:'application/pdf',issues:0});
 });
-test('encrypted backups recover only with the correct password and do not expose client data',async({page})=>{
+test('data tools remain accessible without password prompts',async({page})=>{
  await page.addInitScript(()=>localStorage.setItem('gymbody-backup-last-reminder-v1',String(Date.now())));
- await page.goto('/');
- const r=await page.evaluate(async()=>{const api=window.GymBodyProtectedBackup;const raw={version:2,data:{clientes:[{id:'p',nome:'Cliente confidencial'}],exercicios:[],planos:[],registos:[]}},pass='A-test-passphrase-2027';const e=await api.encrypt(raw,pass),second=await api.encrypt(raw,pass),restored=await api.decrypt(e,pass);let wrong=false,tampered=false;try{await api.decrypt(e,'wrong-password')}catch{wrong=true}try{await api.decrypt({...e,data:(e.data[0]==='A'?'B':'A')+e.data.slice(1)},pass)}catch{tampered=true}return {same:JSON.stringify(raw)===JSON.stringify(restored),private:!JSON.stringify(e).includes('Cliente confidencial'),unique:e.salt!==second.salt&&e.iv!==second.iv,wrong,tampered}});
- expect(r).toEqual({same:true,private:true,unique:true,wrong:true,tampered:true});
+ await page.goto('/');await page.locator('[data-go="dados"]').click();
+ await expect(page.locator('#gb-integrity')).toBeVisible();
+ await expect(page.locator('#export')).toBeVisible();
+ await expect(page.locator('#import')).toBeAttached();
+ await expect(page.locator('input[type="password"]')).toHaveCount(0);
+ await expect(page.locator('#gb-protected-backup')).toHaveCount(0);
+ expect(await page.evaluate(()=>typeof window.GymBodyProtectedBackup)).toBe('undefined');
 });
 test('stale tab save cannot overwrite a more recent local database',async({page})=>{
  await page.addInitScript(()=>localStorage.setItem('gymbody-backup-last-reminder-v1',String(Date.now())));await page.goto('/');
