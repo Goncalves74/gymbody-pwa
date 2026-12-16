@@ -41,12 +41,9 @@ root.querySelectorAll('[data-delete]').forEach(b=>b.addEventListener('click',()=
 document.getElementById('reportClient')?.addEventListener('change',e=>{selectedClient=e.target.value;document.getElementById('reportArea').innerHTML=report()});
 document.getElementById('printReport')?.addEventListener('click',()=>{if(!selectedClient)return alert('Seleciona um cliente.');window.print()});
 document.getElementById('export')?.addEventListener('click',()=>{const blob=new Blob([JSON.stringify({version:2,data:db},null,2)],{type:'application/json'}),url=URL.createObjectURL(blob),a=document.createElement('a');a.href=url;a.download='gymbody-backup-'+today()+'.json';a.click();setTimeout(()=>URL.revokeObjectURL(url),3000)});
-document.getElementById('import')?.addEventListener('change',async e=>{
- const input=e.target;
- try{
-  const f=input.files?.[0];if(!f)return;
-  if(f.size>5e6)throw Error('Ficheiro demasiado grande (máximo 5 MB).');
-  const raw=JSON.parse(await f.text());
+document.getElementById('import')?.addEventListener('change',async e=>{const input=e.target;try{const f=input.files?.[0];if(!f)return;if(f.size>5e6)throw Error('Ficheiro demasiado grande (máximo 5 MB).');window.GymBodyImportBackup(JSON.parse(await f.text()),f.name)}catch(err){alert('Erro na importação: '+err.message)}finally{input.value=''}})
+}
+window.GymBodyImportBackup=function(raw,label='Cópia de segurança'){
   if(!raw||![1,2].includes(raw.version)||!raw.data||typeof raw.data!=='object'||Array.isArray(raw.data))throw Error('Formato ou versão de cópia inválidos.');
   const required=['clientes','exercicios','planos','registos'];
   const collections=['clientes','exercicios','planos','registos','avaliacoes','sessoes','planosDatados','modelosTreino','marcacoes','desafiosGrupo','notasRapidas','objectivePrograms'];
@@ -59,7 +56,7 @@ document.getElementById('import')?.addEventListener('change',async e=>{
    const ids=raw.data[k].map(x=>x.id);if(new Set(ids).size!==ids.length)throw Error('Identificadores repetidos na coleção '+k+'.');
   }
   const counts=required.map(k=>k+': '+raw.data[k].length).join(', ');
-  if(!confirm('IMPORTAÇÃO SUBSTITUI TODOS OS DADOS ATUAIS.\\nCópia: '+f.name+'\\n'+counts+'\\n\\nAntes de continuar, exporta uma cópia dos dados atuais em Dados → Exportar JSON.\\n\\nConfirmas a substituição?'))return;
+  if(!confirm('IMPORTAÇÃO SUBSTITUI TODOS OS DADOS ATUAIS.\\nCópia: '+label+'\\n'+counts+'\\n\\nAntes de continuar, exporta uma cópia dos dados atuais em Dados → Exportar JSON.\\n\\nConfirmas a substituição?'))return false;
   const old=db,wasBlocked=blocked;
   let candidate={...defaults(),...raw.data,avaliacoes:Array.isArray(raw.data.avaliacoes)?raw.data.avaliacoes:[],config:{...defaults().config,...raw.data.config}};
   if(window.GymBodyProjectChallenges)candidate=window.GymBodyProjectChallenges(candidate);
@@ -67,9 +64,6 @@ document.getElementById('import')?.addEventListener('change',async e=>{
   window.GymBodyIntegrity?.validateImport(candidate);
   db=candidate;blocked=false;
   if(!save()){db=old;blocked=wasBlocked;throw Error('Não foi possível guardar. Os dados anteriores foram mantidos.');}
-  window.GymBodyResetNoteDrafts?.();window.GymBodyResetNoteSession?.();alert('Cópia importada com sucesso.');render();
- }catch(err){alert('Erro na importação: '+err.message)}
- finally{input.value=''}
-})
-}
+  window.GymBodyResetNoteDrafts?.();window.GymBodyResetNoteSession?.();window.GymBodyResetObjectiveDraft?.();alert('Cópia importada com sucesso.');render();return true;
+};
 render();if('serviceWorker'in navigator)window.addEventListener('load',()=>navigator.serviceWorker.register('./sw.js').catch(()=>{}));
