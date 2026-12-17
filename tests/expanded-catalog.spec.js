@@ -8,7 +8,7 @@ test('expanded data contains 1324 unique metadata records without protected medi
  for(const r of catalog.records){expect(Object.keys(r).sort()).toEqual(['equipment','group','id','imageKey','name','secondary','state','target']);if(r.state==='associated')expect(central.index[r.imageKey]).toBeTruthy();else expect(r.imageKey).toBe('')}
  const counts=Object.fromEntries(['associated','missing','ambiguous','review'].map(k=>[k,catalog.records.filter(r=>r.state===k).length]));
  expect(counts).toEqual(catalog.counts);
- for(const r of catalog.records){expect(JSON.parse(fs.readFileSync('image-library/instructions-en-'+(Number(r.id)%4)+'.json','utf8'))[r.id]).toBeTruthy()}
+ const parts=Array.from({length:4},(_,i)=>JSON.parse(fs.readFileSync('image-library/instructions-en-'+i+'.json','utf8')));for(const r of catalog.records){expect(typeof parts[Number(r.id)%4][r.id]).toBe('string')}
 });
 test('expanded catalog is loaded on demand, paginated and imports only linked exercises',async({page})=>{
  let calls=0;
